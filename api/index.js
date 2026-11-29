@@ -295,7 +295,7 @@ function out(db, uid, extra) {
       canIssue: !!(me && isEditorial(db, me.id)),
       idOn: !!db.idOn,
       idqr: db.idqr || "",
-      flipbooks: db.flipbooks.slice().sort((x, y) => y.ts - x.ts).map(p => ({
+      flipbooks: db.flipbooks.filter(x => !x.draft || canTimes).slice().sort((x, y) => y.ts - x.ts).map(p => ({
         ...p,
         likedBy: (p.likedBy || []).filter(x => !bs.has(x)),
         comments: (p.comments || []).map(c => bs.has(c.by) ? { hidden: true, replies: [] }
@@ -899,6 +899,8 @@ export default async function handler(req, res) {
       case "fbsave": {
         const m = me();
         if (!isAdmin() && !tRolesOf(db, m.id).includes("publisher")) bad("Only publishers can post flipbooks");
+        /* CHANGED: flipbook drafts. A draft needs a title and at least 1 page, and is only seen by publishers and admins. */
+        const draft = !!d.draft;
         const title = clip(d.title, 140), sub = clip(d.sub, 160), desc = clip(d.desc, 1000), roll = parseStaff(d.roll);
         if (!title) bad("Add a title first");
         const credit = (v, role, what) => creditList(db, v, x => tRolesOf(db, x).includes(role), what + " must be someone on the Times team");
@@ -910,7 +912,7 @@ export default async function handler(req, res) {
         if (!old && db.flipbooks.length >= 100) bad("Delete some old flipbooks first");
         let pages = old ? old.pages : [];
         const want = (Array.isArray(d.pages) ? d.pages : []).map(x => String(x).replace(/[^a-z0-9]/gi, "").slice(0, 20));
-        if (want.length < 2 || want.length > 30) bad("A flipbook needs 2 to 30 pages");
+        if (want.length < (draft ? 1 : 2) || want.length > 30) bad(draft ? "A draft needs 1 to 30 pages" : "A flipbook needs 2 to 30 pages");
         if (new Set(want).size !== want.length) bad("The same page is in the flipbook twice");
         for (const pid of want) {
           if (pages.includes(pid)) continue;
@@ -919,8 +921,24 @@ export default async function handler(req, res) {
         for (const pid of want) if (!pages.includes(pid)) await redis.del("tg:pend:" + pid);
         for (const pid of pages) if (!want.includes(pid)) await redis.del("tg:img:" + pid);
         pages = want;
-        if (old) { Object.assign(old, { title, sub, desc, roll, by, art, layout, cpub, ops, pages, ...zx, edited: true }); extra.fid = old.id; }
-        else { const nf = { id: id8(), title, sub, desc, roll, by, art, layout, cpub, ops, pages, ...zx, ts: Date.now(), pub: m.id }; db.flipbooks.push(nf); extra.fid = nf.id; }
+        if (old) {
+          Object.assign(old, { title, sub, desc, roll, by, art, layout, cpub, ops, pages, ...zx });
+          /* a draft stays a draft unless it is published now; a published flipbook is marked edited */
+          if (old.draft) { if (!draft) { delete old.draft; old.ts = Date.now(); } }
+          else old.edited = true;
+          extra.fid = old.id;
+        }
+        else { const nf = { id: id8(), title, sub, desc, roll, by, art, layout, cpub, ops, pages, ...zx, ts: Date.now(), pub: m.id, ...(draft ? { draft: true } : {}) }; db.flipbooks.push(nf); extra.fid = nf.id; }
+        break;
+      }
+      /* CHANGED: publish a saved flipbook draft from its preview */
+      case "fbpublish": {
+        const m = me();
+        if (!isAdmin() && !tRolesOf(db, m.id).includes("publisher")) bad("Not allowed");
+        const f = db.flipbooks.find(x => x.id === d.id) || bad("Flipbook not found");
+        if ((f.pages || []).length < 2) bad("A flipbook needs at least 2 pages before it can be published");
+        delete f.draft; f.ts = Date.now();
+        extra.fid = f.id;
         break;
       }
       case "fbdel": {
