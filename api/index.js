@@ -175,8 +175,9 @@ function cleanFeature(d) {
 const parseStaff = v => String(v == null ? "" : v).split(/\n/).map(l => l.split("|")).map(p => ({ name: clip(p[0], 60), role: clip(p.slice(1).join("|"), 60) })).filter(x => x.name).slice(0, 40);
 const cleanPron = d => clip(Array.isArray(d.pronouns) ? d.pronouns.join(" / ") : d.pronouns, 30);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+/* CHANGED: thatShares added (This or that answers a member chose to share on their profile) */
 const pub = (u, viewer) => ({
-  id: u.id, name: u.name, handle: u.handle, bio: u.bio, avatar: u.avatar, following: u.following, top: u.top, pronouns: Array.isArray(u.pronouns) ? u.pronouns.join(" / ") : (u.pronouns || ""), bingoShares: u.bingoShares || [],
+  id: u.id, name: u.name, handle: u.handle, bio: u.bio, avatar: u.avatar, following: u.following, top: u.top, pronouns: Array.isArray(u.pronouns) ? u.pronouns.join(" / ") : (u.pronouns || ""), bingoShares: u.bingoShares || [], thatShares: u.thatShares || [],
   insta: viewer === u.id || !u.igPrivate ? u.insta : "", igPrivate: u.igPrivate, links: u.links, watch: u.watch,
   ...(viewer === u.id ? { idtop: u.idtop || "", idpic: u.idpic || "", joined: u.joined || 0 } : {})
 });
@@ -1400,6 +1401,22 @@ export default async function handler(req, res) {
       case "bingounshare": {
         const m = me();
         m.bingoShares = (m.bingoShares || []).filter(x => x.id !== d.id);
+        break;
+      }
+      /* ---- CHANGED: share This or that answers on the member's profile (public) ---- */
+      case "thatshare": {
+        const m = me(), l = db.polls.find(x => x.id === d.id && x.kind === "thisthat") || bad("This or that not found");
+        const v = l.votes[m.id] && typeof l.votes[m.id] === "object" ? l.votes[m.id] : {};
+        const pairs = l.pairs.map((pr, i) => ({ a: pr[0], b: pr[1], c: v[i] === 0 || v[i] === 1 ? v[i] : -1 }));
+        if (!pairs.some(p => p.c >= 0)) bad("Pick at least one answer first");
+        m.thatShares = (m.thatShares || []).filter(x => x.id !== l.id);
+        m.thatShares.push({ id: l.id, q: l.q, pairs, ts: Date.now() });
+        if (m.thatShares.length > 20) m.thatShares.shift();
+        break;
+      }
+      case "thatunshare": {
+        const m = me();
+        m.thatShares = (m.thatShares || []).filter(x => x.id !== d.id);
         break;
       }
       case "report": {
