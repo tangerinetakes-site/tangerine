@@ -43,6 +43,8 @@ async function load() {
   /* CHANGED: "team" added so the lead admin can turn The Team section on and off */
   db.joinOff = { home: !!(db.joinOff && db.joinOff.home), times: !!(db.joinOff && db.joinOff.times), team: !!(db.joinOff && db.joinOff.team) };
   if (!Array.isArray(db.mods)) db.mods = [];
+  /* CHANGED: credits (written by, art, layout, cover, review, published, operations) are now lists so a piece can have more than one person. Old single ids become one-person lists. */
+  [...db.tposts, ...db.flipbooks].forEach(x => ["by", "art", "layout", "cpub", "ops", "cover", "review"].forEach(f => { x[f] = Array.isArray(x[f]) ? x[f] : x[f] ? [x[f]] : []; }));
   /* CHANGED: Fresh picks are now a list. An old single pick becomes one live item (fixed id so it can be archived or deleted). */
   if (!Array.isArray(db.picks)) db.picks = [];
   if (!db.picks.length && db.pick && db.pick.media) db.picks.push({ id: "legacy", type: db.pick.type, media: db.pick.media, note: db.pick.note || "", status: "live", ts: Date.now() });
@@ -112,12 +114,18 @@ const TP = (db, id) => db.tposts.find(x => x.id === id) || db.flipbooks.find(x =
    Cover by = Creatives and Publishing badge. Review by = Editorial. */
 const isEditorial = (db, id) => !!id && (isAdminU(db, U(db, id)) || rolesOf(db, id).length > 0 || db.crew[id] === "Editorial");
 const isCreative = (db, id) => !!id && db.crew[id] === "Creatives and Publishing";
+/* CHANGED: a credit can hold up to 6 people. Returns a clean list of ids and checks each one with ok(). */
+function creditList(db, v, ok, msg) {
+  const l = [...new Set((Array.isArray(v) ? v : [v]).map(x => clip(x, 20)).filter(Boolean))].slice(0, 6);
+  l.forEach(x => { if (!U(db, x) || !ok(x)) bad(msg); });
+  return l;
+}
 function zineExtra(db, d, on) {
-  if (!on) return { issue: "", cover: "", review: "" };
-  const issue = clip(d.issue, 20), cover = clip(d.cover, 20), review = clip(d.review, 20);
+  if (!on) return { issue: "", cover: [], review: [] };
+  const issue = clip(d.issue, 20);
   if (issue && !db.issues.some(i => i.id === issue)) bad("That issue does not exist");
-  if (cover && !isCreative(db, cover)) bad("Cover by must be someone from Creatives and Publishing");
-  if (review && !isEditorial(db, review)) bad("Review by must be someone from Editorial");
+  const cover = creditList(db, d.cover, x => isCreative(db, x), "Cover by must be someone from Creatives and Publishing");
+  const review = creditList(db, d.review, x => isEditorial(db, x), "Review by must be someone from Editorial");
   return { issue, cover, review };
 }
 
@@ -273,7 +281,8 @@ function out(db, uid, extra) {
       banner: db.banner && (uid || db.banner.pub !== false) ? db.banner : null,
       about: db.about || null,
       times: db.times || null,
-      tposts: db.tposts.slice().sort((x, y) => y.ts - x.ts).map(({ pub, ...p }) => ({
+      /* CHANGED: Times drafts are only sent to publishers and admins */
+      tposts: db.tposts.filter(x => !x.draft || canTimes).slice().sort((x, y) => y.ts - x.ts).map(({ pub, ...p }) => ({
         ...p,
         likedBy: (p.likedBy || []).filter(x => !bs.has(x)),
         comments: (p.comments || []).map(c => bs.has(c.by) ? { hidden: true, replies: [] }
@@ -746,9 +755,7 @@ export default async function handler(req, res) {
         delete db.crew[id];
         delete db.tstaff[id];
         db.pitches = db.pitches.filter(x => x.by !== id);
-        [...db.tposts, ...db.flipbooks].forEach(x => { if (x.cover === id) x.cover = ""; if (x.review === id) x.review = ""; });
-        db.flipbooks.forEach(x => { if (x.by === id) x.by = ""; if (x.art === id) x.art = ""; if (x.layout === id) x.layout = ""; if (x.cpub === id) x.cpub = ""; if (x.ops === id) x.ops = ""; });
-        db.tposts.forEach(x => { if (x.by === id) x.by = ""; if (x.art === id) x.art = ""; if (x.layout === id) x.layout = ""; if (x.cpub === id) x.cpub = ""; if (x.ops === id) x.ops = ""; });
+        [...db.tposts, ...db.flipbooks].forEach(x => ["by", "art", "layout", "cpub", "ops", "cover", "review"].forEach(f => { x[f] = (Array.isArray(x[f]) ? x[f] : []).filter(k => k !== id); }));
         db.tposts.forEach(x => {
           x.comments = (x.comments || []).filter(c => c.by !== id);
           x.comments.forEach(c => { c.replies = (c.replies || []).filter(r => r.by !== id); });
@@ -894,14 +901,9 @@ export default async function handler(req, res) {
         if (!isAdmin() && !tRolesOf(db, m.id).includes("publisher")) bad("Only publishers can post flipbooks");
         const title = clip(d.title, 140), sub = clip(d.sub, 160), desc = clip(d.desc, 1000), roll = parseStaff(d.roll);
         if (!title) bad("Add a title first");
-        const credit = (v, role, what) => {
-          v = clip(v, 20);
-          if (!v) return "";
-          if (!U(db, v) || !tRolesOf(db, v).includes(role)) bad(what + " must be someone on the Times team");
-          return v;
-        };
+        const credit = (v, role, what) => creditList(db, v, x => tRolesOf(db, x).includes(role), what + " must be someone on the Times team");
         const by = credit(d.by, "writer", "The writer"), art = credit(d.art, "artist", "The artist"), layout = credit(d.layout, "artist", "The layout artist");
-        const crPub = v => { v = clip(v, 20); if (!v) return ""; if (!U(db, v) || !(tRolesOf(db, v).includes("publication") || tRolesOf(db, v).includes("publisher"))) bad("The publisher must be someone on the Times team"); return v; };
+        const crPub = v => creditList(db, v, x => tRolesOf(db, x).includes("publication") || tRolesOf(db, x).includes("publisher"), "The publisher must be someone on the Times team");
         const cpub = crPub(d.cpub), ops = credit(d.ops, "operations", "The operations person");
         const zx = zineExtra(db, d, true);
         const old = d.id ? (db.flipbooks.find(x => x.id === d.id) || bad("Flipbook not found")) : null;
@@ -934,19 +936,16 @@ export default async function handler(req, res) {
       case "tpost": {
         const m = me();
         if (!isAdmin() && !tRolesOf(db, m.id).includes("publisher")) bad("Only publishers can post in the Times");
+        /* CHANGED: drafts. A draft only needs a headline and is only seen by publishers and admins. */
+        const draft = !!d.draft;
         const sec = TSEC.includes(d.sec) ? d.sec : bad("Pick a section");
         const title = clip(d.title, 140), text = clip(d.text, 20000), refs = clip(d.refs, 3000);
         const kind = TKINDS.includes(d.kind) ? d.kind : bad("Pick a type: Article, Analysis, Explainer, Listicle, Review, Essay or Recommendation");
         if (!title) bad("Add a headline first");
-        if (!text) bad("Add the content first");
-        const credit = (v, role, what) => {
-          v = clip(v, 20);
-          if (!v) return "";
-          if (!U(db, v) || !tRolesOf(db, v).includes(role)) bad(what + " must be someone on the Times team");
-          return v;
-        };
+        if (!text && !draft) bad("Add the content first");
+        const credit = (v, role, what) => creditList(db, v, x => tRolesOf(db, x).includes(role), what + " must be someone on the Times team");
         const by = credit(d.by, "writer", "The writer"), art = credit(d.art, "artist", "The artist"), layout = credit(d.layout, "artist", "The layout artist");
-        const crPub = v => { v = clip(v, 20); if (!v) return ""; if (!U(db, v) || !(tRolesOf(db, v).includes("publication") || tRolesOf(db, v).includes("publisher"))) bad("The publisher must be someone on the Times team"); return v; };
+        const crPub = v => creditList(db, v, x => tRolesOf(db, x).includes("publication") || tRolesOf(db, x).includes("publisher"), "The publisher must be someone on the Times team");
         /* CHANGED: Issue, Cover by, Review by, Published by and Operations by are now saved for every section, not only the Zine. */
         const cpub = crPub(d.cpub), ops = credit(d.ops, "operations", "The operations person");
         const zx = zineExtra(db, d, true);
@@ -963,11 +962,27 @@ export default async function handler(req, res) {
           await redis.del("tg:img:" + img);
           img = "";
         }
-        if (old) { Object.assign(old, { sec, kind, title, text, refs, by, art, layout, cpub, ops, img, ...zx, edited: true }); extra.tid = old.id; }
+        if (old) {
+          Object.assign(old, { sec, kind, title, text, refs, by, art, layout, cpub, ops, img, ...zx });
+          /* a draft stays a draft unless it is published now; a published piece is marked edited */
+          if (old.draft) { if (!draft) { delete old.draft; old.ts = Date.now(); } }
+          else old.edited = true;
+          extra.tid = old.id;
+        }
         else {
-          const np = { id: id8(), sec, kind, title, text, refs, by, art, layout, cpub, ops, img, ...zx, comments: [], ts: Date.now(), pub: m.id };
+          const np = { id: id8(), sec, kind, title, text, refs, by, art, layout, cpub, ops, img, ...zx, comments: [], ts: Date.now(), pub: m.id, ...(draft ? { draft: true } : {}) };
           db.tposts.push(np); extra.tid = np.id;
         }
+        break;
+      }
+      /* CHANGED: publish a saved draft straight from the list */
+      case "tpublish": {
+        const m = me();
+        if (!isAdmin() && !tRolesOf(db, m.id).includes("publisher")) bad("Not allowed");
+        const tp = db.tposts.find(x => x.id === d.id) || bad("Piece not found");
+        if (!tp.text) bad("Add the content first");
+        delete tp.draft; tp.ts = Date.now();
+        extra.tid = tp.id;
         break;
       }
 
@@ -1064,6 +1079,7 @@ export default async function handler(req, res) {
         const m = me();
         if (!isAdmin() && !tRolesOf(db, m.id).includes("publisher")) bad("Not allowed");
         const tp = db.tposts.find(x => x.id === d.id) || bad("Piece not found");
+        if (tp.draft) bad("Publish it first");
         if (d.on) {
           if (!tp.feat && db.tposts.filter(x => x.feat).length >= 6) bad("You can feature up to 6 pieces. Remove one first.");
           tp.feat = Date.now();
