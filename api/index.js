@@ -8,7 +8,7 @@ const PIECES = ["users", "posts", "lists", "msgs", "clubs", "cmsgs", "features",
 /* CHANGED: "picks" added (Fresh pick list with draft / live / archived) */
 /* CHANGED: "issues" added (Zine issues, written by Editorial) */
 /* CHANGED: "events" added (seasonal events: awards predictions, Wrapped, horror week, custom) */
-const META = ["reports", "pick", "picks", "suspended", "sessions", "resets", "fails", "core", "admins", "mods", "banner", "prompts", "polls", "bingos", "reposts", "about", "times", "crew", "tstaff", "pitchOpen", "joinOff", "idOn", "idqr", "issues", "legal", "asks", "askOpen", "swaps", "events"];
+const META = ["reports", "pick", "picks", "suspended", "sessions", "resets", "fails", "core", "admins", "mods", "banner", "prompts", "polls", "bingos", "reposts", "about", "times", "crew", "tstaff", "pitchOpen", "joinOff", "idOn", "idqr", "issues", "legal", "asks", "askOpen", "swaps", "events", "takes", "guesses", "challenges"];
 const pack = v => gzipSync(JSON.stringify(v)).toString("base64");
 const unpack = s => JSON.parse(gunzipSync(Buffer.from(s, "base64")).toString());
 async function load() {
@@ -44,6 +44,9 @@ async function load() {
   if (!Array.isArray(db.asks)) db.asks = [];
   if (!Array.isArray(db.swaps)) db.swaps = [];
   if (!Array.isArray(db.events)) db.events = [];
+  if (!Array.isArray(db.takes)) db.takes = [];
+  if (!Array.isArray(db.guesses)) db.guesses = [];
+  if (!Array.isArray(db.challenges)) db.challenges = [];
   db.askOpen = !!db.askOpen;
   if (typeof db.idqr !== "string") db.idqr = "";
   /* CHANGED: "team" added so the lead admin can turn The Team section on and off */
@@ -108,6 +111,10 @@ const imgIdsOf = db => [...new Set([
   ...db.flipbooks.flatMap(f => f.pages || []), ...db.users.map(u => u.idpic), db.idqr
 ].filter(x => typeof x === "string" && x))];
 
+/* Guess the title: compare answers ignoring capitals, accents, spaces, punctuation and a leading "the / a / an" */
+const normGuess = s => String(s == null ? "" : s).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim().replace(/^(the|a|an)\s+/, "").replace(/[^a-z0-9\u0400-\uffff]/g, "");
+const TRIES = 5;
+
 class E extends Error {}
 const bad = m => { throw new E(m); };
 const sha = s => createHash("sha256").update(String(s)).digest("hex");
@@ -123,7 +130,7 @@ const checkPw = (pw, h) => {
   return a.length === b.length && timingSafeEqual(a, b);
 };
 const emailOk = e => e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
-const fresh = () => ({ users: [], posts: [], lists: [], msgs: [], clubs: [], cmsgs: [], features: [], core: {}, crew: {}, tstaff: {}, tposts: [], pitches: [], flipbooks: [], pitchOpen: false, issues: [], idOn: false, idqr: "", legal: {}, asks: [], askOpen: false, swaps: [], events: [], joinOff: { home: false, times: false, team: false, swaps: false }, admins: [], mods: [], banner: null, about: null, times: null, prompts: [], polls: [], bingos: [], reposts: [], reports: [], pick: null, picks: [], suspended: [], sessions: {}, resets: {}, fails: {} });
+const fresh = () => ({ users: [], posts: [], lists: [], msgs: [], clubs: [], cmsgs: [], features: [], core: {}, crew: {}, tstaff: {}, tposts: [], pitches: [], flipbooks: [], pitchOpen: false, issues: [], idOn: false, idqr: "", legal: {}, asks: [], askOpen: false, swaps: [], events: [], takes: [], guesses: [], challenges: [], joinOff: { home: false, times: false, team: false, swaps: false }, admins: [], mods: [], banner: null, about: null, times: null, prompts: [], polls: [], bingos: [], reposts: [], reports: [], pick: null, picks: [], suspended: [], sessions: {}, resets: {}, fails: {} });
 const U = (db, id) => db.users.find(u => u.id === id);
 const TP = (db, id) => db.tposts.find(x => x.id === id) || db.flipbooks.find(x => x.id === id) || bad("Piece not found");
 
@@ -311,6 +318,22 @@ function out(db, uid, extra) {
       })),
       /* Seasonal events: drafts are only sent to admins */
       events: db.events.filter(k => admin || stOf(k) !== "draft").slice().sort((a, b) => b.ts - a.ts).map(k => ({ ...k, status: stOf(k) })),
+      /* Hot takes: only the counts and my own vote are sent, never who voted */
+      takes: db.takes.filter(t => !bs.has(t.by)).slice().sort((a, b) => b.ts - a.ts).slice(0, 150).map(t => ({
+        id: t.id, by: t.by, t: t.t, type: t.type, ts: t.ts,
+        a: (t.agree || []).filter(x => !bs.has(x)).length, d: (t.disagree || []).filter(x => !bs.has(x)).length,
+        mine: uid ? ((t.agree || []).includes(uid) ? 1 : (t.disagree || []).includes(uid) ? -1 : 0) : 0
+      })),
+      /* Guess the title: the answer is only sent to the person who wrote it, to people who solved it, or once it is closed */
+      guesses: db.guesses.filter(g => !bs.has(g.by)).slice().sort((a, b) => b.ts - a.ts).slice(0, 100).map(g => {
+        const solved = (g.solved || []).filter(x => !bs.has(x.by)), mySolved = !!uid && solved.some(x => x.by === uid);
+        return { id: g.id, by: g.by, clue: g.clue, hint: g.hint || "", type: g.type, ts: g.ts, closed: !!g.closed, solved, tries: uid ? (g.tries && g.tries[uid]) || 0 : 0, left: TRIES, players: Object.keys(g.tries || {}).length, mySolved, answer: (g.closed || mySolved || (uid && g.by === uid)) ? g.answer : "" };
+      }),
+      /* Challenges: drafts and archived ones are only sent to admins */
+      challenges: db.challenges.filter(c => admin || isLive(c)).slice().sort((a, b) => b.ts - a.ts).map(c => {
+        const pr = c.prog || {};
+        return { id: c.id, title: c.title, desc: c.desc || "", goal: c.goal, unit: c.unit || "", status: stOf(c), ts: c.ts, joined: Object.keys(pr).length, done: Object.values(pr).filter(v => v >= c.goal).length, mine: uid && pr[uid] !== undefined ? pr[uid] : -1 };
+      }),
       times: db.times || null,
       /* CHANGED: Times drafts are only sent to publishers and admins */
       tposts: db.tposts.filter(x => !x.draft || canTimes).slice().sort((x, y) => y.ts - x.ts).map(({ pub, ...p }) => ({
@@ -693,8 +716,8 @@ export default async function handler(req, res) {
         if (d.id) {
           const l = db.lists.find(x => x.id === d.id);
           if (!l || l.by !== m.id) bad("You can only edit your own lists");
-          Object.assign(l, { title, items, edited: true });
-        } else db.lists.push({ id: id8(), by: m.id, title, items, ts: Date.now(), comments: [] });
+          Object.assign(l, { title, items, edited: true, ...(d.kind === "playlist" || d.kind === "list" ? { kind: d.kind } : {}) });
+        } else db.lists.push({ id: id8(), by: m.id, title, items, kind: d.kind === "playlist" ? "playlist" : "list", ts: Date.now(), comments: [] });
         break;
       }
       case "dellist": {
@@ -807,6 +830,11 @@ export default async function handler(req, res) {
         db.swaps = db.swaps.filter(x => x.by !== id);
         db.swaps.forEach(x => { x.recs = (x.recs || []).filter(k => k.by !== id); x.recs.forEach(k => { k.likedBy = (k.likedBy || []).filter(z => z !== id); }); });
         db.bingos.forEach(l => { delete l.marks[id]; });
+        db.takes = db.takes.filter(x => x.by !== id);
+        db.takes.forEach(x => { x.agree = (x.agree || []).filter(k => k !== id); x.disagree = (x.disagree || []).filter(k => k !== id); });
+        db.guesses = db.guesses.filter(x => x.by !== id);
+        db.guesses.forEach(x => { x.solved = (x.solved || []).filter(k => k.by !== id); if (x.tries) delete x.tries[id]; });
+        db.challenges.forEach(x => { if (x.prog) delete x.prog[id]; });
         db.msgs = db.msgs.filter(x => x.from !== id && x.to !== id);
         db.reports = db.reports.filter(r => r.by !== id && (db.posts.some(p => p.id === r.pid) || db.tposts.some(p => p.id === r.pid) || db.flipbooks.some(p => p.id === r.pid)));
         db.suspended = db.suspended.filter(x => x !== id);
@@ -840,7 +868,7 @@ export default async function handler(req, res) {
       /* ---- CHANGED: move any activity between live, draft and archived ---- */
       case "setstatus": {
         const to = d.to === "draft" || d.to === "archived" ? d.to : "live";
-        const list = { pick: db.picks, prompt: db.prompts, poll: db.polls, bingo: db.bingos, event: db.events }[d.k] || bad("Unknown activity");
+        const list = { pick: db.picks, prompt: db.prompts, poll: db.polls, bingo: db.bingos, event: db.events, challenge: db.challenges }[d.k] || bad("Unknown activity");
         if (d.k === "pick" ? !isOwner() : !isAdmin()) bad(d.k === "pick" ? "Lead admin only" : "Admins only");
         const x = list.find(i => i.id === d.id) || bad("Not found");
         if (to === "live") {
@@ -1369,6 +1397,112 @@ export default async function handler(req, res) {
         const m = me(), s2 = db.swaps.find(x => x.id === d.id) || bad("Request not found");
         if (s2.by !== m.id && !isAdmin()) bad("Not allowed");
         db.swaps = db.swaps.filter(x => x !== s2);
+        break;
+      }
+
+      /* ---- Hot takes: one short opinion, members tap Agree or Disagree ---- */
+      case "takenew": {
+        const m = me(), t = clip(d.t, 200), type = TYPES.includes(clip(d.type, 20)) ? clip(d.type, 20) : "Other";
+        if (!t) bad("Write your hot take first");
+        if (db.takes.filter(x => x.by === m.id).length >= 10) bad("You have 10 hot takes up. Delete an old one first.");
+        if (db.takes.length >= 400) bad("There are too many hot takes right now");
+        db.takes.push({ id: id8(), by: m.id, t, type, ts: Date.now(), agree: [], disagree: [] });
+        break;
+      }
+      case "takevote": {
+        const m = me(), x = db.takes.find(k => k.id === d.id) || bad("Hot take not found");
+        if (x.by === m.id) bad("You cannot vote on your own hot take");
+        if (blockedSet(db, m.id).has(x.by)) bad("Not allowed");
+        const v = d.v === "d" ? "d" : "a";
+        x.agree = x.agree || []; x.disagree = x.disagree || [];
+        const had = v === "a" ? x.agree.includes(m.id) : x.disagree.includes(m.id);
+        x.agree = x.agree.filter(k => k !== m.id); x.disagree = x.disagree.filter(k => k !== m.id);
+        if (!had) (v === "a" ? x.agree : x.disagree).push(m.id);
+        break;
+      }
+      case "takedel": {
+        const m = me(), x = db.takes.find(k => k.id === d.id) || bad("Hot take not found");
+        if (x.by !== m.id && !isAdmin()) bad("Not allowed");
+        db.takes = db.takes.filter(k => k !== x);
+        break;
+      }
+
+      /* ---- Guess the title: a clue, an answer only the server knows, 5 tries each ---- */
+      case "guessnew": {
+        const m = me(), clue = clip(d.clue, 200), answer = clip(d.answer, 80), hint = clip(d.hint, 100);
+        const type = TYPES.includes(clip(d.type, 20)) ? clip(d.type, 20) : "Other";
+        if (!clue) bad("Write a clue first");
+        if (!normGuess(answer)) bad("Add the answer");
+        if (db.guesses.filter(x => x.by === m.id && !x.closed).length >= 5) bad("You have 5 open puzzles. Close one first.");
+        if (db.guesses.length >= 300) bad("There are too many puzzles right now");
+        db.guesses.push({ id: id8(), by: m.id, clue, hint, type, answer, ts: Date.now(), closed: false, tries: {}, solved: [] });
+        break;
+      }
+      case "guessgo": {
+        const m = me(), g = db.guesses.find(k => k.id === d.id) || bad("Puzzle not found");
+        const t = clip(d.t, 80);
+        if (!t) bad("Type your guess first");
+        if (g.closed) bad("This puzzle is closed");
+        if (g.by === m.id) bad("You wrote this one");
+        if (blockedSet(db, m.id).has(g.by)) bad("Not allowed");
+        g.tries = g.tries || {}; g.solved = g.solved || [];
+        if (g.solved.some(x => x.by === m.id)) bad("You already got this one");
+        if ((g.tries[m.id] || 0) >= TRIES) bad("No guesses left on this one");
+        g.tries[m.id] = (g.tries[m.id] || 0) + 1;
+        const ok = normGuess(t) === normGuess(g.answer);
+        if (ok) g.solved.push({ by: m.id, ts: Date.now() });
+        extra.guessOk = ok;
+        break;
+      }
+      case "guessclose": {
+        const m = me(), g = db.guesses.find(k => k.id === d.id) || bad("Puzzle not found");
+        if (g.by !== m.id && !isAdmin()) bad("Not allowed");
+        g.closed = !g.closed;
+        break;
+      }
+      case "guessdel": {
+        const m = me(), g = db.guesses.find(k => k.id === d.id) || bad("Puzzle not found");
+        if (g.by !== m.id && !isAdmin()) bad("Not allowed");
+        db.guesses = db.guesses.filter(k => k !== g);
+        break;
+      }
+
+      /* ---- Challenges: admins set a goal, members join and tick their own progress ---- */
+      case "savechallenge": {
+        if (!isAdmin()) bad("Admins only");
+        const title = clip(d.title, 80), desc = clip(d.desc, 300), unit = clip(d.unit, 20), goal = parseInt(d.goal, 10);
+        if (!title) bad("Give the challenge a name first");
+        if (!(goal >= 1 && goal <= 100)) bad("The goal must be a number from 1 to 100");
+        if (d.id) {
+          const k = db.challenges.find(x => x.id === d.id) || bad("Challenge not found");
+          const wasDraft = stOf(k) === "draft";
+          Object.assign(k, { title, desc, unit, goal, edited: true });
+          Object.keys(k.prog || {}).forEach(u => { if (k.prog[u] > goal) k.prog[u] = goal; });
+          if (wasDraft && !d.draft) { k.status = "live"; k.ts = Date.now(); }
+          break;
+        }
+        if (db.challenges.length >= 50) bad("Delete some old challenges first");
+        db.challenges.push({ id: id8(), title, desc, unit, goal, prog: {}, by: uid, ts: Date.now(), status: d.draft ? "draft" : "live" });
+        break;
+      }
+      case "delchallenge": {
+        if (!isAdmin()) bad("Admins only");
+        db.challenges = db.challenges.filter(x => x.id !== d.id);
+        break;
+      }
+      case "chjoin": {
+        const m = me(), c = db.challenges.find(x => x.id === d.id) || bad("Challenge not found");
+        if (!isLive(c)) bad("This challenge is not open");
+        c.prog = c.prog || {};
+        if (c.prog[m.id] !== undefined) delete c.prog[m.id]; else c.prog[m.id] = 0;
+        break;
+      }
+      case "chtick": {
+        const m = me(), c = db.challenges.find(x => x.id === d.id) || bad("Challenge not found");
+        if (!isLive(c)) bad("This challenge is not open");
+        c.prog = c.prog || {};
+        if (c.prog[m.id] === undefined) bad("Join the challenge first");
+        c.prog[m.id] = Math.max(0, Math.min(c.goal, c.prog[m.id] + (parseInt(d.d, 10) < 0 ? -1 : 1)));
         break;
       }
 
