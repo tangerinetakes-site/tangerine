@@ -432,7 +432,7 @@ function bar(){const u=me();
   /* the page you are on gets a ring, like the profile chip */
   const on=n=>view&&view.n===n?' on" aria-current="page':'';
   const nav=`<button class="btn ghost${on('feed')}" data-a="feed">Home</button>`;
-  const lists=`<button class="btn ghost${on('lists')}" data-a="lists">Lists 📋</button><button class="btn ghost${on('features')}" data-a="features">Feature Picks🧺</button><button class="btn ghost${on('search')}" data-a="searchview">Search 🔍</button>`;
+  const lists=`<button class="btn ghost${on('lists')}" data-a="lists">Lists 📋</button><button class="btn ghost${on('features')}" data-a="features">Feature Picks🧺</button><button class="btn ghost${on('search')}" data-a="searchview">Search 🔍</button><button class="btn ghost${on('swaps')}" data-a="swaps">Swaps 🔄</button>`;
   return `<div class="bar">`+(u?`<button class="who${view&&view.n==='profile'&&view.id===u.id?' on" aria-current="page':''}" data-a="profile" data-id="${u.id}">${av(u)}${esc(u.handle)}</button>${nav}<button class="btn ghost${view&&view.n==='diary'&&view.id===u.id?' on" aria-current="page':''}" data-a="diary" data-id="${u.id}">Diary 📒</button>${lists}<button class="btn ghost${on('inbox')}" data-a="inbox" aria-label="Messages" title="Messages">✉️${unread()?` (${unread()})`:''}</button><button class="btn ghost${on('notes')}" data-a="notes" aria-label="Alerts" title="Alerts">🔔${unreadN()?` (${unreadN()})`:''}</button><button class="btn ghost${on('settings')}" data-a="settings" aria-label="Settings" title="Settings">⚙️</button><button class="btn ghost" data-a="logout">Log out</button>`
   :`<button class="btn" data-a="join">Sign up or log in</button>${nav}${lists}`)+`</div>`}
 
@@ -881,6 +881,8 @@ function pathOf(v){
   case'join':return'/join';
   case'legal':return'/'+(['terms','privacy','rules'].includes(v.k)?v.k:'terms');
   case'welcome':return'/welcome';
+  case'ask':return'/ask';
+  case'swaps':return'/swaps';
   case'forgot':return'/forgot';
   case'search':return'/search';
   case'inbox':return'/messages';
@@ -917,6 +919,8 @@ function routeNow(){
   case'join':return{n:'join'};
   case'terms':case'privacy':case'rules':return{n:'legal',k:seg[0]};
   case'welcome':return need({n:'welcome'});
+  case'ask':return{n:'ask'};
+  case'swaps':return{n:'swaps'};
   case'forgot':return{n:'forgot'};
   case'search':return{n:'search'};
   case'messages':{const u=seg[1]&&byH(seg[1]);return need(u?{n:'chat',id:u.id}:{n:'inbox'})}
@@ -1566,47 +1570,59 @@ async function doBackup(btn){const say=t=>{const e=$('bk-s');if(e)e.textContent=
 
 /* ---------- Terms, Privacy, Community Rules ---------- */
 const LEGAL=[['terms','Terms of Use'],['privacy','Privacy Policy'],['rules','Community Rules']];
-const LEGAL_BODY={
-terms:em=>`<h3>1. Who can use Tangerine Takes</h3><p>You must be at least 13 years old. Use one account, give us a real email address, and keep your password private. You are responsible for what happens on your account.</p>
-<h3>2. Your content</h3><p>Your posts, comments, lists and photos stay yours. By posting them you let Tangerine Takes show them on the site (in the feed, on your profile, in search and, if you accept an invite, in Feature Picks or the Tangerine Times). Only post things you wrote yourself or have the right to share. Copying someone else's work and calling it yours is not allowed.</p>
-<h3>3. How to behave</h3><p>Everyone follows the Community Rules. They are part of these Terms.</p>
-<h3>4. What we can do</h3><p>Admins can remove content that breaks the rules. We usually give one warning first. After that an account can be suspended. Serious cases, such as anything involving the safety of a child, can be suspended right away.</p>
-<h3>5. Feature Picks and the Tangerine Times</h3><p>These are edited sections. An editor may invite your post to Feature Picks, and it only goes in if you accept. Editors may suggest edits to featured posts. Pieces written for the Times are published by our team and credited to the people who made them.</p>
-<h3>6. Deleting your account</h3><p>You can delete your account in Settings at any time. Your profile, posts, comments, lists, messages and photos are removed from the live site.</p>
-<h3>7. The service</h3><p>Tangerine Takes is a community project and is offered as it is. We may change it, pause it or fix things at any time, and we cannot promise it will always be available.</p>
-<h3>8. Changes</h3><p>If we change these Terms in a way that matters, we will post an announcement on the site.</p>
-<h3>9. Contact</h3><p>Questions or problems: <a href="mailto:${esc(em)}">${esc(em)}</a></p>`,
-privacy:em=>`<h3>What we collect</h3><ul><li><b>Account details:</b> display name, username, email and password. The password is stored scrambled (hashed), so nobody can read it.</li><li><b>Profile details you choose to add:</b> bio, avatar, pronouns, Top 4, Instagram name and links.</li><li><b>What you post:</b> reviews, comments, replies, lists, diary and watchlist entries, club chats, direct messages, poll and bingo answers.</li><li><b>Photos:</b> pictures you upload, such as a member ID photo or a feature photo.</li><li><b>On your device:</b> a login token and a few settings (like text size, and unsaved post drafts) are kept in your browser storage.</li></ul>
-<h3>Who can see it</h3><ul><li>Your <b>email is never shown</b> to other members.</li><li>Your <b>Instagram</b> can be set to private in your profile, so only you can see it.</li><li>Posts, comments, lists and your profile are visible to people who visit the site.</li><li>Direct messages are visible to the people in the conversation. They are not end-to-end encrypted, and site admins who manage the database could technically access them.</li></ul>
-<h3>How we use it</h3><p>To run your account, show your posts, send emails you ask for (like password resets and Feature Picks or pitch notices), keep the community safe, and handle reports. We do not sell your personal information.</p>
-<h3>Where it is kept</h3><p>Data is stored with our hosting and database providers (Vercel and Upstash). Emails are sent through Gmail. Admins make backups of the site from time to time, so a deleted item can remain in an older backup until that backup is replaced.</p>
-<h3>Your choices</h3><ul><li>Edit your profile and make your Instagram private in Settings.</li><li>Block people you do not want to hear from.</li><li>Delete your account in Settings.</li><li>If local law (such as the Philippines Data Privacy Act of 2012) gives you rights over your data, email us to ask to see, correct or delete it.</li></ul>
-<h3>Young people</h3><p>Tangerine Takes is for people aged 13 and over. If you think a younger child has an account, tell us and we will remove it.</p>
-<h3>Changes and contact</h3><p>If this policy changes in a way that matters, we will post an announcement. Contact us at <a href="mailto:${esc(em)}">${esc(em)}</a>.</p>`,
-rules:em=>`<p>Tangerine Takes is a place to share honest opinions about movies, shows, books, games, music and more. These rules keep it fun for everyone.</p>
-<h3>Be kind</h3><ul><li>Disagree with the take, not the person.</li><li>No bullying, harassment, threats or hate towards anyone.</li><li>No sharing other people's private information.</li></ul>
-<h3>Mind the spoilers</h3><ul><li>Tick the spoiler box on posts and comments that give away plot points.</li><li>You can also hide words inside a post with the hide tool.</li></ul>
-<h3>Keep it original</h3><ul><li>Write your own reviews. Do not copy someone else's work.</li><li>Quote only short bits and say where they are from.</li></ul>
-<h3>Keep it safe and legal</h3><ul><li>No sexual content involving minors, ever.</li><li>No illegal content, scams, spam or fake accounts pretending to be someone else.</li><li>Do not post anything that puts someone in danger.</li></ul>
-<h3>Reporting</h3><p>Use Report on a post or comment and pick a reason: Spoiler, Plagiarism, Bullying or harassment, or Others. You can also block anyone from their profile.</p>
-<h3>What happens when rules are broken</h3><p>Admins review reports. Content can be removed. Most people get one warning first, and after that the account can be suspended. If you think a decision was wrong, email <a href="mailto:${esc(em)}">${esc(em)}</a>.</p>`};
-function legalView(k){k=LEGAL_BODY[k]?k:'terms';const em=(db.about&&db.about.email)||ABOUT_EMAIL;
- return `<div class="filters" role="group" aria-label="Legal pages">${LEGAL.map(x=>`<button class="chip" data-a="legal" data-k="${x[0]}" aria-pressed="${x[0]===k}">${x[1]}</button>`).join('')}</div>
- <section class="panel legal"><h2>${LEGAL.find(x=>x[0]===k)[1]}</h2><p class="hint" style="margin-top:0">Last updated November 30, 2026</p>${LEGAL_BODY[k](em)}</section>`}
-const legalFoot=()=>`<nav class="legalfoot" aria-label="Site information">${LEGAL.map(x=>`<button class="link" data-a="legal" data-k="${x[0]}">${x[1]}</button>`).join('')}<button class="link" data-a="guide">How it works</button></nav>`;
+const LEGAL_DEF={"terms": "## 1. Who can use Tangerine Takes\n\nYou must be at least 13 years old. Use one account, give us a real email address, and keep your password private. You are responsible for what happens on your account.\n\n## 2. Your content\n\nYour posts, comments, lists and photos stay yours. By posting them you let Tangerine Takes show them on the site (in the feed, on your profile, in search and, if you accept an invite, in Feature Picks or the Tangerine Times). Only post things you wrote yourself or have the right to share. Copying someone else's work and calling it yours is not allowed.\n\n## 3. How to behave\n\nEveryone follows the Community Rules. They are part of these Terms.\n\n## 4. What we can do\n\nAdmins can remove content that breaks the rules. We usually give one warning first. After that an account can be suspended. Serious cases, such as anything involving the safety of a child, can be suspended right away.\n\n## 5. Feature Picks and the Tangerine Times\n\nThese are edited sections. An editor may invite your post to Feature Picks, and it only goes in if you accept. Editors may suggest edits to featured posts. Pieces written for the Times are published by our team and credited to the people who made them.\n\n## 6. Deleting your account\n\nYou can delete your account in Settings at any time. Your profile, posts, comments, lists, messages and photos are removed from the live site.\n\n## 7. The service\n\nTangerine Takes is a community project and is offered as it is. We may change it, pause it or fix things at any time, and we cannot promise it will always be available.\n\n## 8. Changes\n\nIf we change these Terms in a way that matters, we will post an announcement on the site.\n\n## 9. Contact\n\nQuestions or problems: {EMAIL}", "privacy": "## What we collect\n\n- **Account details:** display name, username, email and password. The password is stored scrambled (hashed), so nobody can read it.\n- **Profile details you choose to add:** bio, avatar, pronouns, Top 4, Instagram name and links.\n- **What you post:** reviews, comments, replies, lists, diary and watchlist entries, club chats, direct messages, poll and bingo answers.\n- **Photos:** pictures you upload, such as a member ID photo or a feature photo.\n- **On your device:** a login token and a few settings (like text size, and unsaved post drafts) are kept in your browser storage.\n\n## Who can see it\n\n- Your **email is never shown** to other members.\n- Your **Instagram** can be set to private in your profile, so only you can see it.\n- Posts, comments, lists and your profile are visible to people who visit the site.\n- Direct messages are visible to the people in the conversation. They are not end-to-end encrypted, and site admins who manage the database could technically access them.\n\n## How we use it\n\nTo run your account, show your posts, send emails you ask for (like password resets and Feature Picks or pitch notices), keep the community safe, and handle reports. We do not sell your personal information.\n\n## Where it is kept\n\nData is stored with our hosting and database providers (Vercel and Upstash). Emails are sent through Gmail. Admins make backups of the site from time to time, so a deleted item can remain in an older backup until that backup is replaced.\n\n## Your choices\n\n- Edit your profile and make your Instagram private in Settings.\n- Block people you do not want to hear from.\n- Delete your account in Settings.\n- If local law (such as the Philippines Data Privacy Act of 2012) gives you rights over your data, email us to ask to see, correct or delete it.\n\n## Young people\n\nTangerine Takes is for people aged 13 and over. If you think a younger child has an account, tell us and we will remove it.\n\n## Changes and contact\n\nIf this policy changes in a way that matters, we will post an announcement. Contact us at {EMAIL}.", "rules": "Tangerine Takes is a place to share honest opinions about movies, shows, books, games, music and more. These rules keep it fun for everyone.\n\n## Be kind\n\n- Disagree with the take, not the person.\n- No bullying, harassment, threats or hate towards anyone.\n- No sharing other people's private information.\n\n## Mind the spoilers\n\n- Tick the spoiler box on posts and comments that give away plot points.\n- You can also hide words inside a post with the hide tool.\n\n## Keep it original\n\n- Write your own reviews. Do not copy someone else's work.\n- Quote only short bits and say where they are from.\n\n## Keep it safe and legal\n\n- No sexual content involving minors, ever.\n- No illegal content, scams, spam or fake accounts pretending to be someone else.\n- Do not post anything that puts someone in danger.\n\n## Reporting\n\nUse Report on a post or comment and pick a reason: Spoiler, Plagiarism, Bullying or harassment, or Others. You can also block anyone from their profile.\n\n## What happens when rules are broken\n\nAdmins review reports. Content can be removed. Most people get one warning first, and after that the account can be suspended. If you think a decision was wrong, email {EMAIL}.", "guide": "## ✍️ Share a take\nPost a review or blog about anything you watched, read, played or listened to. Pick a category, give 1 to 5 🍊, and tick the spoiler box if you give away the story. Your draft is autosaved while you write.\n\n## 👥 Follow people and join in\nUse Search 🔍 to find people with your taste. Like, comment and reply. Follow someone to see their takes under Following.\n\n## 🎯 Join the weekly fun\nScroll down on Home for the weekly prompt, polls, This or that, bingo and the Fresh pick of the week.\n\n## 📰 Read the Tangerine Times\nFeatures, essays and recommendations written by our team. Open it from the banner on Home.\n\n## 🧺 Make it yours\nAdd a bio and your Top 4, keep a Diary 📒 and watchlist, make Lists 📋, start a club with friends, or check the Feature Picks 🧺.\n\n## 🛡️ Keep it kind\nRead the Community Rules. Report anything that breaks them, and block anyone you do not want to hear from."};
+let legalEd='';
+const legalText=k=>{const c=db.legal&&db.legal[k];return c&&c.text?c.text:LEGAL_DEF[k]};
+const legalHtml=(t,em)=>{const E=x=>esc(x).replace(/\{EMAIL\}/g,'<a href="mailto:'+esc(em)+'">'+esc(em)+'</a>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+ let o='',ul=false;const cl=()=>{if(ul){o+='</ul>';ul=false}};
+ String(t).split('\n').forEach(l=>{l=l.trim();if(!l){cl();return}
+  if(l.startsWith('## ')){cl();o+='<h3>'+E(l.slice(3))+'</h3>'}
+  else if(l.startsWith('- ')){if(!ul){o+='<ul>';ul=true}o+='<li>'+E(l.slice(2))+'</li>'}
+  else{cl();o+='<p>'+E(l)+'</p>'}});cl();return o};
+const legalForm=(k,name)=>`<section class="panel"><h2>Edit: ${esc(name)}</h2><p class="hint" style="margin-top:0">${k==='guide'?'Start each step with ## then an emoji and its title, then write the text under it. Example: ## ✍️ Share a take':'Start a heading with ##. Start bullet points with -. Use **bold** for bold. Type {EMAIL} to insert your contact email. Leave a blank line between paragraphs.'}</p><textarea id="lg-t" maxlength="12000" style="min-height:380px">${esc(legalText(k))}</textarea><div class="actions"><button class="btn" data-a="legalsave" data-k="${k}">Save</button><button class="btn ghost" data-a="legalreset" data-k="${k}">Reset to original</button><button class="btn ghost" data-a="legaledit" data-k="">Cancel</button></div></section>`;
+const legalEditBtn=k=>isLead()?`<div class="actions" style="margin:0 0 10px"><button class="btn ghost" data-a="legaledit" data-k="${k}">✏️ Edit this page</button></div>`:'';
+function legalView(k){k=LEGAL.some(x=>x[0]===k)?k:'terms';const em=(db.about&&db.about.email)||ABOUT_EMAIL,nm=LEGAL.find(x=>x[0]===k)[1],c=db.legal&&db.legal[k];
+ const tabs=`<div class="filters" role="group" aria-label="Legal pages">${LEGAL.map(x=>`<button class="chip" data-a="legal" data-k="${x[0]}" aria-pressed="${x[0]===k}">${x[1]}</button>`).join('')}</div>`;
+ if(isLead()&&legalEd===k)return tabs+legalForm(k,nm);
+ return tabs+`<section class="panel legal">${legalEditBtn(k)}<h2>${nm}</h2><p class="hint" style="margin-top:0">Last updated ${c&&c.text?new Date(c.ts).toLocaleDateString([],{year:'numeric',month:'long',day:'numeric'}):'November 30, 2026'}</p>${legalHtml(legalText(k),em)}</section>`}
+const legalFoot=()=>`<nav class="legalfoot" aria-label="Site information">${LEGAL.map(x=>`<button class="link" data-a="legal" data-k="${x[0]}">${x[1]}</button>`).join('')}<button class="link" data-a="guide">How it works</button><button class="link" data-a="askgo">Ask the Team</button><button class="link" data-a="swaps">Swaps</button></nav>`;
 
 /* ---------- Welcome guide ---------- */
+const guideSteps=t=>{const o=[];String(t).split('\n').forEach(l=>{l=l.trim();if(!l)return;if(l.startsWith('## ')){const h=l.slice(3).trim(),m=h.match(/^(\S+)\s+(.+)$/),em=m&&/^\p{Extended_Pictographic}/u.test(m[1]);o.push({i:em?m[1]:'🍊',h:em?m[2]:h,p:''})}else if(o.length)o[o.length-1].p+=(o[o.length-1].p?' ':'')+l});return o};
 function welcomeView(){const u=me();try{localStorage.setItem('tg-guide','1')}catch(e){}
- const S=[['✍️','Share a take','Post a review or blog about anything you watched, read, played or listened to. Pick a category, give 1 to 5 🍊, and tick the spoiler box if you give away the story. Your draft is autosaved while you write.'],
- ['👥','Follow people and join in','Use Search 🔍 to find people with your taste. Like, comment and reply. Follow someone to see their takes under Following.'],
- ['🎯','Join the weekly fun','Scroll down on Home for the weekly prompt, polls, This or that, bingo and the Fresh pick of the week.'],
- ['📰','Read the Tangerine Times','Features, essays and recommendations written by our team. Open it from the banner on Home.'],
- ['🧺','Make it yours','Add a bio and your Top 4, keep a Diary 📒 and watchlist, make Lists 📋, start a club with friends, or check the Feature Picks 🧺.'],
- ['🛡️','Keep it kind','Read the Community Rules. Report anything that breaks them, and block anyone you do not want to hear from.']];
- return `<section class="panel"><h2>Welcome${u?', '+esc(u.name):''}! 🍊</h2><p style="margin:0 0 4px">Here is how Tangerine Takes works.</p>${S.map(x=>`<div class="gstep"><span class="gi" aria-hidden="true">${x[0]}</span><div><h3>${x[1]}</h3><p>${x[2]}</p></div></div>`).join('')}
+ if(isLead()&&legalEd==='guide')return legalForm('guide','How it works guide');
+ return `<section class="panel">${legalEditBtn('guide')}<h2>Welcome${u?', '+esc(u.name):''}! 🍊</h2><p style="margin:0 0 4px">Here is how Tangerine Takes works.</p>${guideSteps(legalText('guide')).map(x=>`<div class="gstep"><span class="gi" aria-hidden="true">${esc(x.i)}</span><div><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p></div></div>`).join('')}
  <div class="actions"><button class="btn" data-a="guidego" data-to="compose">Write my first take</button><button class="btn ghost" data-a="guidego" data-to="search">Find people</button><button class="btn ghost" data-a="guidego" data-to="feed">Go to Home</button></div>
  <p class="hint">You can open this guide again anytime from the links at the bottom of the page.</p></section>`}
 
+
+/* ---------- Ask the Team (anonymous questions) ---------- */
+const nm2=id=>{const u=id&&user(id);return u&&u.name?u.name:'the team'};
+const pre2=t=>`<span style="white-space:pre-wrap">${esc(t)}</span>`;
+function askView(){const rv=!!db.canReviewPitch,qs=db.asks||[],open=!!db.askOpen,lead=isLead();
+ const done=qs.filter(x=>x.a),wait=qs.filter(x=>!x.a),mine=wait.filter(x=>x.mine);
+ const top=`<section class="panel"><h2>Ask the Team 🍊</h2><p class="hint" style="margin-top:0">Send a question to the Tangerine Takes and Times team. It is anonymous: your name is not shown and the team cannot see who asked. Answered questions are shown here for everyone.</p>
+ ${lead?`<div class="actions" style="margin:0 0 10px"><button class="btn ghost" data-a="askopen">${open?'⏸ Close the question box':'▶ Open the question box'}</button></div>`:''}
+ ${open?(me()?`<label for="ask-q">Your question</label><textarea id="ask-q" maxlength="300" style="min-height:90px" placeholder="Ask about the team, the Times, how we pick things, anything..."></textarea><div class="actions"><button class="btn" data-a="asksend">Send anonymously</button></div>`:`<p>Log in to send a question.</p><button class="btn" data-a="join">Sign up or log in</button>`):'<p class="hint"><b>The question box is closed right now.</b> Check back for the next Q&amp;A.</p>'}</section>`;
+ const rvBox=rv&&wait.length?`<section class="panel"><h2>Waiting for an answer (${wait.length})</h2><p class="hint" style="margin-top:0">Only the team sees this list. Questions stay hidden from everyone else until you answer them.</p>${wait.map(x=>`<div class="gstep" style="flex-direction:column;gap:8px"><p style="margin:0">${pre2(x.q)}</p><textarea id="as-${x.id}" maxlength="1500" style="min-height:80px" placeholder="Write the answer"></textarea><div class="actions" style="margin:0"><button class="btn" data-a="askans" data-id="${x.id}">Post answer</button><button class="btn ghost" data-a="askdel" data-id="${x.id}">Delete</button></div></div>`).join('')}</section>`:'';
+ const myBox=!rv&&mine.length?`<section class="panel"><h2>Your questions waiting</h2>${mine.map(x=>`<div class="gstep" style="justify-content:space-between;align-items:center"><p style="margin:0">${pre2(x.q)}</p><button class="btn ghost" data-a="askdel" data-id="${x.id}">Delete</button></div>`).join('')}<p class="hint">Only you can see these until the team answers.</p></section>`:'';
+ const dn=done.length?done.map(x=>`<article class="panel"><p style="margin:0 0 8px"><b>Q:</b> ${pre2(x.q)}</p><p style="margin:0 0 8px"><b>A:</b> ${pre2(x.a)}</p><p class="hint" style="margin:0">Answered by ${esc(nm2(x.ab))} · ${new Date(x.at||x.ts).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'})}${rv?` · <button class="link pale" data-a="askdel" data-id="${x.id}">Delete</button>`:''}</p></article>`).join(''):'<p class="empty">No answers yet. Ask the first question!</p>';
+ return top+rvBox+myBox+'<h2 style="margin:6px 0 12px;color:var(--od)">Answered questions</h2>'+dn}
+
+/* ---------- Recommendation swaps ("tell me something like X") ---------- */
+let swapRec='';
+function swapCard(s){const u=user(s.by)||{name:'Someone'},m=me(),own=!!m&&m.id===s.by,adm=isAdmin();
+ const rc=(s.recs||[]).slice().sort((a,b)=>(b.likedBy||[]).length-(a.likedBy||[]).length||a.ts-b.ts);
+ const recs=rc.map(r=>{const ru=user(r.by)||{name:'Someone',handle:''},lk2=r.likedBy||[],liked=!!m&&lk2.includes(m.id);
+  return `<div class="cm"><div style="flex:1;min-width:0"><b>${esc(r.t)}</b>${r.why?' · '+esc(r.why):''}<div class="hint">recommended by <button class="link pale" data-a="profile" data-id="${r.by}">${esc(ru.name)}</button></div></div><button class="link" data-a="swaplike" data-id="${s.id}" data-r="${r.id}" aria-pressed="${liked}" aria-label="Like this recommendation">🍊 ${lk2.length}</button>${m&&(m.id===r.by||own||adm)?`<button class="link pale" data-a="swapdelrec" data-id="${s.id}" data-r="${r.id}">Delete</button>`:''}</div>`}).join('');
+ const form=swapRec===s.id?`<div class="cform" style="flex-direction:column;align-items:stretch;gap:8px;margin-top:8px"><input id="rc-t-${s.id}" maxlength="80" placeholder="Title you recommend"><input id="rc-w-${s.id}" maxlength="200" placeholder="Why? (optional)"><div class="actions" style="margin:0"><button class="btn" data-a="swaprec" data-id="${s.id}">Add</button><button class="btn ghost" data-a="swapform" data-id="${s.id}">Cancel</button></div></div>`:(!s.closed?`<div class="actions" style="margin:8px 0 0"><button class="btn ghost" data-a="swapform" data-id="${s.id}">+ Recommend something</button></div>`:'');
+ return `<article class="panel"><p class="hint" style="margin:0">${esc(s.type)} · ${ago(s.ts)} · ${s.closed?'✅ Found one':'Open'}</p><h3 style="margin:4px 0;font-size:1.2rem">Something like <b>${esc(s.like)}</b>?</h3><p class="hint" style="margin:0 0 8px">Asked by <button class="link pale" data-a="profile" data-id="${s.by}">${esc(u.name)}</button></p>${s.note?`<p style="margin:0 0 10px">${esc(s.note)}</p>`:''}${recs||'<p class="hint">No recommendations yet. Be the first!</p>'}${form}${own||adm?`<div class="actions" style="margin:10px 0 0">${own?`<button class="btn ghost" data-a="swapclose" data-id="${s.id}">${s.closed?'Reopen':'Mark as found'}</button>`:''}<button class="btn ghost" data-a="swapdel" data-id="${s.id}">Delete request</button></div>`:''}</article>`}
+function swapsView(){const L=db.swaps||[];
+ const ask=me()?`<section class="panel"><h2>Recommendation swaps 🔄</h2><p class="hint" style="margin-top:0">Loved something and want more like it? Ask the community. Others suggest titles, and you can like the best ones.</p>
+ <div class="row"><div><label for="sw-type">Category</label><select id="sw-type">${TYPES.slice(1).map(t=>`<option>${t}</option>`).join('')}</select></div><div><label for="sw-like">I liked...</label><input id="sw-like" maxlength="80" placeholder="e.g. Dune, Hades, Fleabag"></div></div>
+ <label for="sw-note">What did you love about it? (optional)</label><textarea id="sw-note" maxlength="300" style="min-height:70px" placeholder="The mood, the world, the characters..."></textarea><div class="actions"><button class="btn" data-a="swapnew">Ask for recommendations</button></div></section>`
+ :`<section class="panel"><h2>Recommendation swaps 🔄</h2><p>Log in to ask for recommendations or share your own.</p><button class="btn" data-a="join">Sign up or log in</button></section>`;
+ return ask+(L.length?L.slice(0,40).map(swapCard).join(''):'<p class="empty">No requests yet. Ask for the first one!</p>')}
 function render(){
  let body;
  try{autoSave()}catch(e){}
@@ -1632,6 +1648,8 @@ function render(){
  else if(view.n==='about')body=aboutView();
  else if(view.n==='legal')body=legalView(view.k);
  else if(view.n==='welcome')body=welcomeView();
+ else if(view.n==='ask')body=askView();
+ else if(view.n==='swaps')body=swapsView();
  else if(view.n==='idcard')body=idView();
  else if(view.n==='features')body=featuresView();
  else if(view.n==='feat')body=featView(view.id);
@@ -1869,7 +1887,23 @@ app.addEventListener('click',async e=>{
   if(p&&p.draft&&!dr&&!rating){toast('Pick a star rating first');return}
   const was=p&&p.draft;
   if(await api('editpost',d)){rating=0;toast(dr?'Draft saved':was?'Published! 🍊':'Post updated');go({n:'post',id})}}
- else if(a==='legal'){go({n:'legal',k:b.dataset.k});window.scrollTo(0,0)}
+ else if(a==='legal'){legalEd='';go({n:'legal',k:b.dataset.k});window.scrollTo(0,0)}
+ else if(a==='askgo'){go({n:'ask'});window.scrollTo(0,0)}
+ else if(a==='swaps'){go({n:'swaps'});window.scrollTo(0,0)}
+ else if(a==='asksend'){if(!needUser())return;const t=g('ask-q');if(!t){toast('Write your question first');return}if(await api('ask',{q:t})){toast('Sent! The team will see it.');render()}}
+ else if(a==='askans'){const y=window.scrollY;if(await api('askanswer',{id,a:g('as-'+id)})){toast('Answer saved');render();window.scrollTo(0,y)}}
+ else if(a==='askdel'){if(!confirm('Delete this question?'))return;const y=window.scrollY;if(await api('askdel',{id})){render();window.scrollTo(0,y)}}
+ else if(a==='askopen'){if(!isLead())return;if(await api('setaskopen',{on:!db.askOpen})){toast(db.askOpen?'Question box is open':'Question box is closed');render()}}
+ else if(a==='swapnew'){if(!needUser())return;const like=g('sw-like');if(!like){toast('Tell us what you liked first');return}if(await api('swapnew',{type:g('sw-type'),like,note:g('sw-note')})){toast('Request posted 🔄');render()}}
+ else if(a==='swapform'){swapRec=swapRec===id?'':id;const y=window.scrollY;render();window.scrollTo(0,y)}
+ else if(a==='swaprec'){if(!needUser())return;const t=g('rc-t-'+id);if(!t){toast('Add the title you recommend');return}const y=window.scrollY;if(await api('swaprec',{id,t,why:g('rc-w-'+id)})){swapRec='';toast('Recommendation added');render();window.scrollTo(0,y)}}
+ else if(a==='swaplike'){if(!needUser())return;const y=window.scrollY;if(await api('swaplike',{id,r:b.dataset.r})){render();window.scrollTo(0,y)}}
+ else if(a==='swapclose'){const y=window.scrollY;if(await api('swapclose',{id})){render();window.scrollTo(0,y)}}
+ else if(a==='swapdel'){if(!confirm('Delete this request?'))return;const y=window.scrollY;if(await api('swapdel',{id})){render();window.scrollTo(0,y)}}
+ else if(a==='swapdelrec'){const y=window.scrollY;if(await api('swapdelrec',{id,r:b.dataset.r})){render();window.scrollTo(0,y)}}
+ else if(a==='legaledit'){if(!isLead())return;legalEd=b.dataset.k||'';render();window.scrollTo(0,0)}
+ else if(a==='legalsave'){if(!isLead())return;if(await api('setlegal',{k:b.dataset.k,text:$('lg-t').value})){legalEd='';toast('Saved');render()}}
+ else if(a==='legalreset'){if(!isLead())return;if(!confirm('Go back to the original text?'))return;if(await api('setlegal',{k:b.dataset.k,text:''})){legalEd='';toast('Back to the original');render()}}
  else if(a==='guide'){go({n:'welcome'});window.scrollTo(0,0)}
  else if(a==='guidego'){const t=b.dataset.to;if(t==='compose')go({n:'compose'});else if(t==='search')go({n:'search'});else{pre=null;feedWant=20;go({n:'feed'})}window.scrollTo(0,0)}
  else if(a==='gsoff'){try{localStorage.setItem('tg-gs-off','1')}catch(e){}render()}
