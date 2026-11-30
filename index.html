@@ -102,6 +102,7 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .cmh{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #tg .cmact{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:4px}
 #tg .post .meta .link{font-size:15px}
+#tg button.tag{border:0;cursor:pointer;font-family:inherit;line-height:inherit}
 #tg .tag{background:var(--os);border-radius:999px;padding:1px 10px;font-weight:700;color:var(--od);font-size:.82rem}
 #tg .rate{color:var(--o);letter-spacing:2px}
 #tg .body{white-space:pre-wrap;max-width:68ch}
@@ -403,7 +404,12 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const user=id=>db.profiles.find(u=>u.id===id)||{id:'x',name:'Deleted user',handle:'deleted',bio:'',avatar:'🍊'};
 const me=()=>db.me?db.profiles.find(u=>u.id===db.me):null;
 const postById=id=>db.posts.find(x=>x.id===id)||(db.drafts||[]).find(x=>x.id===id);
-const promptOf=id=>(db.prompts||[]).find(x=>x.id===id); const stOf=x=>x&&(x.status==='draft'||x.status==='archived')?x.status:'live'; const liveOf=l=>(l||[]).find(x=>stOf(x)==='live');
+const promptOf=id=>(db.prompts||[]).find(x=>x.id===id);
+const eventOf=id=>(db.events||[]).find(x=>x.id===id);
+const EV_KINDS=[['predictions','🏆','Awards predictions'],['wrapped','🎁','Wrapped (year in review)'],['horror','🎃','Horror week'],['custom','🍊','Other event']];
+const evEmoji=k=>(EV_KINDS.find(x=>x[0]===k)||EV_KINDS[3])[1];
+const mKey=m=>String(m||'').trim().toLowerCase().replace(/\s+/g,' ');
+ const stOf=x=>x&&(x.status==='draft'||x.status==='archived')?x.status:'live'; const liveOf=l=>(l||[]).find(x=>stOf(x)==='live');
 function toast(m){const t=$('tg-toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2300)}
 async function api(a,d){
  try{const r=await fetch('/api',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+TOKEN},body:JSON.stringify({a,d})});
@@ -432,7 +438,7 @@ function bar(){const u=me();
   /* the page you are on gets a ring, like the profile chip */
   const on=n=>view&&view.n===n?' on" aria-current="page':'';
   const nav=`<button class="btn ghost${on('feed')}" data-a="feed">Home</button>`;
-  const lists=`<button class="btn ghost${on('lists')}" data-a="lists">Lists 📋</button><button class="btn ghost${on('features')}" data-a="features">Feature Picks🧺</button><button class="btn ghost${on('search')}" data-a="searchview">Search 🔍</button><button class="btn ghost${on('swaps')}" data-a="swaps">Swaps 🔄</button>`;
+  const lists=`<button class="btn ghost${on('lists')}" data-a="lists">Lists 📋</button><button class="btn ghost${on('features')}" data-a="features">Feature Picks🧺</button><button class="btn ghost${on('search')}" data-a="searchview">Search 🔍</button>`;
   return `<div class="bar">`+(u?`<button class="who${view&&view.n==='profile'&&view.id===u.id?' on" aria-current="page':''}" data-a="profile" data-id="${u.id}">${av(u)}${esc(u.handle)}</button>${nav}<button class="btn ghost${view&&view.n==='diary'&&view.id===u.id?' on" aria-current="page':''}" data-a="diary" data-id="${u.id}">Diary 📒</button>${lists}<button class="btn ghost${on('inbox')}" data-a="inbox" aria-label="Messages" title="Messages">✉️${unread()?` (${unread()})`:''}</button><button class="btn ghost${on('notes')}" data-a="notes" aria-label="Alerts" title="Alerts">🔔${unreadN()?` (${unreadN()})`:''}</button><button class="btn ghost${on('settings')}" data-a="settings" aria-label="Settings" title="Settings">⚙️</button><button class="btn ghost" data-a="logout">Log out</button>`
   :`<button class="btn" data-a="join">Sign up or log in</button>${nav}${lists}`)+`</div>`}
 
@@ -479,6 +485,7 @@ function composeView(){const u=me();
  <div class="row"><div><label for="f-type">Category</label><select id="f-type">${TYPES.slice(1).map(t=>`<option${pre&&pre.type===t?' selected':''}>${t}</option>`).join('')}</select></div>
  <div><label for="f-media">Title</label><input id="f-media" maxlength="80"${pre?` value="${esc(pre.media)}"`:''}></div></div>
  <label>Your rating</label><div class="stars" id="f-stars">${[1,2,3,4,5].map(n=>`<button type="button" class="${n<=rating?'on':''}" data-n="${n}" aria-label="${n} stars">🍊</button>`).join('')}</div>
+ ${(()=>{const L=(db.events||[]).filter(e=>stOf(e)==='live'&&e.kind!=='wrapped');return L.length?`<label for="f-event">Seasonal event (optional)</label><select id="f-event"><option value="">None</option>${L.map(e=>`<option value="${e.id}"${pre&&pre.event===e.id?' selected':''}>${evEmoji(e.kind)} ${esc(e.title)}</option>`).join('')}</select>`:''})()}
  <label for="f-title">Headline</label><input id="f-title" maxlength="100" placeholder="Give your post a headline (optional)">
  <label for="f-text">Your review or blog</label>${fmtBar('f-text')}<textarea class="write" data-lk id="f-text" maxlength="10000" placeholder="What did you think? Write as much as you like, the box grows with you."></textarea><p class="hint" id="f-count">0 words</p>
  <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="f-spoil" style="width:auto">This post contains spoilers</label>
@@ -576,9 +583,10 @@ const meta=(p,big)=>{const u=user(p.by),
  time=`<span>${ago(p._ots||p.ts)}${p.edited&&!p.featured?' <span style="opacity:.6;font-size:.82em">(edited)</span>':''}</span>`,
  rate=`<span class="rate" aria-label="${p.rating} out of 5">${stars(p.rating)}</span>`,
  pr=p.prompt&&promptOf(p.prompt)?`<button class="link" data-a="prompt" data-id="${p.prompt}">💭 ${esc(promptOf(p.prompt).title)}</button>`:'',
- dr=p.draft?'<span class="tag">Draft</span>':'';
- if(big)return `<div class="meta bigtags"><span class="tag">${esc(p.type)}${p.media?' - '+esc(p.media):''}</span>${p.featured&&p.ftag?`<span class="tag">${esc(p.ftag)}</span>`:''}${p.featured?FTAG:''}</div><div class="meta">${byLine(u,1)}${dr}${pr}${rate}${time}</div>`;
- return `<div class="meta">${byLine(u,0)}<span class="tag">${esc(p.type)}</span>${p.featured&&p.ftag?`<span class="tag">${esc(p.ftag)}</span>`:''}${dr}${pr}</div><div class="meta" style="margin-top:0">${p.media?`<span class="tag">${esc(p.media)}</span>`:''}${rate}${time}</div>`};
+ dr=p.draft?'<span class="tag">Draft</span>':'',
+ ev=p.event&&eventOf(p.event)?`<button class="tag" data-a="event" data-id="${p.event}">${evEmoji(eventOf(p.event).kind)} ${esc(eventOf(p.event).title)}</button>`:'';
+ if(big)return `<div class="meta bigtags"><span class="tag">${esc(p.type)}</span>${p.media?`<button class="tag" data-a="media" data-k="${esc(mKey(p.media))}" title="See all takes on ${esc(p.media)}">${esc(p.media)} ↗</button>`:''}${ev}${p.featured&&p.ftag?`<span class="tag">${esc(p.ftag)}</span>`:''}${p.featured?FTAG:''}</div><div class="meta">${byLine(u,1)}${dr}${pr}${rate}${time}</div>`;
+ return `<div class="meta">${byLine(u,0)}<span class="tag">${esc(p.type)}</span>${p.featured&&p.ftag?`<span class="tag">${esc(p.ftag)}</span>`:''}${dr}${pr}</div><div class="meta" style="margin-top:0">${p.media?`<button class="tag" data-a="media" data-k="${esc(mKey(p.media))}" title="See all takes on ${esc(p.media)}">${esc(p.media)} ↗</button>`:''}${ev}${rate}${time}</div>`};
 const featFeedCard=f=>`<article class="post fp">${FBAN}<button class="open" data-a="feat" data-id="${f.id}">${esc(f.title)}</button><div class="meta">${userLink(user(f.by))}${fMedia(f)}${f.tag?`<span class="tag">${esc(f.tag)}</span>`:''}<span>${ago(f.publishedAt||f.ts)}</span></div>${f.dek?`<div class="body">${esc(f.dek)}</div>`:`<div class="body">${esc(excerpt(f.text))}</div>`}<div class="actions"><button class="btn ghost" data-a="feat" data-id="${f.id}">Read</button></div></article>`;
 const card=(p,plain)=>p.isFeat?featFeedCard(p):`<article class="post${p.featured&&!plain?' fp':''}">${p.featured?FBAN:''}${postMenu(p)}<button class="open" data-a="open" data-id="${p.id}">${esc(p.title)}</button>${meta(p)}
  ${bodyHtml(p)}<div class="actions"><button class="btn ghost" data-a="open" data-id="${p.id}">Read post</button></div>${actions(p)}</article>`;
@@ -592,7 +600,7 @@ const feedSeed=Math.random().toString(36).slice(2),fh=id=>{let h=0;const q=id+fe
 function feedView(){const fl=(me()&&me().following)||[];
  const fpl=(db.features||[]).filter(f=>f.status==='published').map(f=>({...f,isFeat:true}));
  const list=db.posts.concat(fpl).filter(p=>filter==='All'||(filter==='Following'?fl.includes(p.by):p.type===filter)).sort((a,b)=>fh(a.id)-fh(b.id));
-  return backupTip()+newTip()+bannerBox()+timesBanner()+composeView()+pickBanner()+promptBox()+pollBox()+bingoBox()+`<div class="filters">${TYPES.concat(me()?['Following']:[]).map(t=>`<button class="chip" data-a="filter" data-t="${t}" aria-pressed="${t===filter}">${t}</button>`).join('')}</div>`+
+  return backupTip()+newTip()+bannerBox()+timesBanner()+composeView()+pickBanner()+promptBox()+pollBox()+bingoBox()+evBox()+swapsBox()+`<div class="filters">${TYPES.concat(me()?['Following']:[]).map(t=>`<button class="chip" data-a="filter" data-t="${t}" aria-pressed="${t===filter}">${t}</button>`).join('')}</div>`+
  (list.length?(feedPosts=list,feedShown='IntersectionObserver' in window?Math.min(feedWant,list.length):list.length,`<div id="feed-list">${list.slice(0,feedShown).map(p=>card(p)).join('')}</div>${feedShown<list.length?'<div id="more" style="height:1px"></div>':''}`):`<p class="empty">${filter==='Following'?'Nothing here yet. Follow a few people to fill this feed.<br><button class="link" data-a="searchview">Find people 🔍</button>':'No fruit on the tree yet. Be the first to post.'}</p>`)}
 
 const postMenu=p=>{const u=me();if(!u)return'';const own=u.id===p.by,adm=isAdmin();if(!own&&!adm&&p.draft)return'';
@@ -761,6 +769,7 @@ function settingsView(){if(!me())return inboxView();const A=adminTools();
  ${A.banner||''}
  ${isLead()?pickAdmin():''}
  ${A.prompts||''}
+ ${A.events||''}
  ${A.polls||''}
  ${A.bingo||''}
  ${statsPanel()}
@@ -897,6 +906,9 @@ function pathOf(v){
   case'settings':return'/settings';
   case'club':return'/groups/'+v.id;
   case'prompt':return'/prompts/'+v.id;
+  case'media':return'/media/'+encodeURIComponent(v.k);
+  case'event':return'/events/'+v.id;
+  case'wrapped':{const u=hd(v.id);return u?'/wrapped/'+u+(v.y?'/'+v.y:''):'/home'}
   case'about':return'/about';
   case'idcard':return'/id';
   case'features':return'/feature-picks';
@@ -921,6 +933,9 @@ function routeNow(){
   case'welcome':return need({n:'welcome'});
   case'ask':return{n:'ask'};
   case'swaps':return{n:'swaps'};
+  case'media':return seg[1]?{n:'media',k:mKey(seg[1])}:{n:'feed'};
+  case'events':return seg[1]?{n:'event',id:seg[1]}:{n:'feed'};
+  case'wrapped':{const u=byH(seg[1]);return u?{n:'wrapped',id:u.id,y:+seg[2]||0}:{n:'feed'}}
   case'forgot':return{n:'forgot'};
   case'search':return{n:'search'};
   case'messages':{const u=seg[1]&&byH(seg[1]);return need(u?{n:'chat',id:u.id}:{n:'inbox'})}
@@ -949,6 +964,8 @@ const ttMeta=p=>[p.kind,ttLabel(p.sec)].filter(Boolean).map(esc).join(' · ');
 const ttDate=ts=>new Date(ts).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
 const tRole=r=>db.profiles.filter(u=>((db.tstaff||{})[u.id]||[]).includes(r));
 const joinOff=w=>!!(db.joinOff&&db.joinOff[w]);
+const swapsBox=()=>{const off=joinOff('swaps'),lead=isLead();if(off&&!lead)return'';
+ return `<section class="panel"${off?' style="opacity:.6"':''}><h2>Recommendation swaps 🔄</h2><p class="hint" style="margin-top:0">${off?'Swaps is OFF. Only you can see this box.':'Loved something and want more like it? Ask the community, or recommend something to someone else.'}</p><div class="actions" style="margin:0">${off?'':'<button class="btn" data-a="swaps">Open Swaps →</button>'}${lead?`<button class="btn ghost" data-a="joinoff" data-w="swaps">Swaps: ${off?'OFF · turn on':'ON · turn off'}</button>`:''}</div></section>`};
 const joinBtn=w=>isLead()?`<button class="${w==='home'?'hb-ed':'btn ghost'}" data-a="joinoff" data-w="${w}">Join us: ${joinOff(w)?'OFF · turn on':'ON · turn off'}</button>`:'';
 const ttJoin=T=>joinOff('times')?'':`<div class="tt-join"><p style="font-weight:700">${esc(T.jh)}</p><p>${esc(T.jb)}</p>${T.jl?`<a class="btn" href="${esc(T.jl)}" target="_blank" rel="noopener noreferrer">Fill out the form →</a> `:''}<a class="${T.jl?'link':'btn'}" href="mailto:${esc(T.je)}?subject=${encodeURIComponent('Joining the Tangerine Times')}">Email ${esc(T.je)}</a></div>`;
 const timesParas=t=>t.split(/\n\s*\n/).filter(x=>x.trim()).map(x=>`<p style="white-space:pre-line">${lkx(x.trim())}</p>`).join('');
@@ -1442,6 +1459,31 @@ function timesView(){
 
 const draftsView=u=>{const l=(db.drafts||[]).filter(p=>p.by===u.id);return me()&&me().id===u.id&&l.length?`<section class="panel"><h2>Your drafts</h2>${l.map(p=>`<div class="cm" style="align-items:center;flex-wrap:wrap"><span style="flex:1 1 200px">${esc(p.title)}${p.media&&p.media!==p.title?' <span class="hint">'+esc(p.type)+' - '+esc(p.media)+'</span>':''}</span><button class="btn ghost" data-a="editp" data-id="${p.id}">Edit</button><button class="link" data-a="open" data-id="${p.id}">Open</button></div>`).join('')}</section>`:''};
 const bannerBox=()=>db.banner?`<section class="panel" style="background:var(--os);border-color:var(--o)"><h2>📣 ${esc(db.banner.title||'Announcement')}</h2>${db.banner.title&&db.banner.text||(!db.banner.title&&db.banner.text)?`<div class="body">${lk(db.banner.text)}</div>`:''}</section>`:'';
+const stars1=n=>{const r=Math.round(n);return stars(Math.max(0,Math.min(5,r)))};
+function mediaView(k){const l=db.posts.filter(p=>!p.draft&&mKey(p.media)===k).sort((a,b)=>b.ts-a.ts);
+ if(!l.length)return `<button class="btn ghost" style="margin-bottom:14px" data-a="feed">Back to all posts</button><p class="empty">No takes on this title yet.</p>`;
+ const names={};l.forEach(p=>{const n=String(p.media).trim();names[n]=(names[n]||0)+1});const name=Object.keys(names).sort((a,b)=>names[b]-names[a])[0];
+ const rated=l.filter(p=>p.rating>0),avg=rated.length?rated.reduce((a,p)=>a+p.rating,0)/rated.length:0;
+ const types={};l.forEach(p=>{types[p.type]=(types[p.type]||0)+1});const type=Object.keys(types).sort((a,b)=>types[b]-types[a])[0];
+ const dist=[5,4,3,2,1].map(n=>{const c=rated.filter(p=>p.rating===n).length;return `<div style="display:flex;align-items:center;gap:8px;margin:2px 0"><span style="width:2.2em">${n} 🍊</span><span style="flex:1;height:8px;border-radius:99px;background:var(--line);overflow:hidden"><span style="display:block;height:100%;width:${rated.length?Math.round(c*100/rated.length):0}%;background:var(--od)"></span></span><span class="hint" style="width:2em;text-align:right">${c}</span></div>`}).join('');
+ return `<button class="btn ghost" style="margin-bottom:14px" data-a="feed">Back to all posts</button><section class="panel"><p class="hint" style="margin:0">${esc(type)}</p><h2 style="margin:2px 0 6px">${esc(name)}</h2><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span style="font-size:2rem;font-weight:800">${avg?avg.toFixed(1):'–'}</span><span>${avg?stars1(avg):''}</span><span class="hint">${rated.length} rating${rated.length===1?'':'s'} · ${l.length} take${l.length===1?'':'s'}</span></div>${rated.length?`<div style="margin-top:10px;max-width:360px">${dist}</div>`:''}${me()?`<div class="actions"><button class="btn" data-a="mediareview" data-k="${esc(k)}">Share your take on this</button></div>`:''}</section>`+l.map(p=>card(p)).join('')}
+const evBox=()=>{const L=(db.events||[]).filter(e=>stOf(e)==='live');if(!L.length)return'';
+ return L.map(e=>`<section class="panel"><h2>${evEmoji(e.kind)} ${esc(e.title)}</h2>${e.desc?`<p style="margin:0 0 6px">${esc(e.desc)}</p>`:''}<div class="actions">${e.kind==='wrapped'?(me()?`<button class="btn" data-a="wrapped" data-id="${db.me}">See my Wrapped 🎁</button>`:`<button class="btn" data-a="join">Log in to see your Wrapped</button>`):(me()?`<button class="btn" data-a="eventpost" data-id="${e.id}">Post a take</button>`:`<button class="btn" data-a="join">Log in to join in</button>`)}<button class="btn ghost" data-a="event" data-id="${e.id}">See takes (${db.posts.filter(p=>p.event===e.id&&!p.draft).length})</button></div></section>`).join('')};
+function eventView(id){const e=eventOf(id);if(!e)return feedView();const l=db.posts.filter(p=>p.event===id&&!p.draft).sort((a,b)=>b.ts-a.ts);
+ return `<button class="btn ghost" style="margin-bottom:14px" data-a="feed">Back to all posts</button><section class="panel"><h2>${evEmoji(e.kind)} ${esc(e.title)}${stOf(e)!=='live'?` <span class="hint">(${stOf(e)})</span>`:''}</h2>${e.desc?`<p style="margin:0 0 6px">${esc(e.desc)}</p>`:''}<p class="hint" style="margin:0">${l.length} take${l.length===1?'':'s'}</p><div class="actions">${me()&&e.kind!=='wrapped'&&stOf(e)==='live'?`<button class="btn" data-a="eventpost" data-id="${e.id}">Post a take</button>`:''}${me()&&e.kind==='wrapped'?`<button class="btn" data-a="wrapped" data-id="${db.me}">See my Wrapped 🎁</button>`:''}</div></section>`+(l.length?l.map(p=>card(p)).join(''):'<p class="empty">No takes yet. Be the first.</p>')}
+function wrappedView(uid,yr){const u=user(uid),Y=yr||new Date().getFullYear(),mine=me()&&me().id===uid;
+ const l=db.posts.filter(p=>p.by===uid&&!p.draft&&new Date(p.ts).getFullYear()===Y);
+ const yrs=[...new Set(db.posts.filter(p=>p.by===uid&&!p.draft).map(p=>new Date(p.ts).getFullYear()).concat([new Date().getFullYear()]))].sort((a,b)=>b-a);
+ const tabs=`<div class="filters">${yrs.map(y=>`<button class="chip" data-a="wrapped" data-id="${uid}" data-y="${y}" aria-pressed="${y===Y}">${y}</button>`).join('')}</div>`;
+ const head=`<button class="btn ghost" style="margin-bottom:14px" data-a="feed">Back to all posts</button><section class="panel"><h2>🎁 ${mine?'Your':esc(u.name)+"'s"} ${Y} Wrapped</h2>`;
+ if(!l.length)return head+`<p class="hint">No posts in ${Y} yet.</p></section>`+tabs;
+ const rated=l.filter(p=>p.rating>0),avg=rated.length?rated.reduce((a,p)=>a+p.rating,0)/rated.length:0;
+ const cnt=(f)=>{const o={};l.forEach(p=>{const k=f(p);o[k]=(o[k]||0)+1});return Object.entries(o).sort((a,b)=>b[1]-a[1])};
+ const cat=cnt(p=>p.type)[0],mon=cnt(p=>new Date(p.ts).toLocaleString([],{month:'long'}))[0];
+ const best=l.slice().sort((a,b)=>(b.likedBy||[]).length-(a.likedBy||[]).length)[0],likes=l.reduce((a,p)=>a+(p.likedBy||[]).length,0),coms=l.reduce((a,p)=>a+(p.comments||[]).length,0);
+ const loves=rated.filter(p=>p.rating===5).slice(0,8),low=rated.filter(p=>p.rating<=2).slice(0,5);
+ const tile=(n,t)=>`<div style="flex:1 1 140px;padding:12px;border-radius:14px;background:var(--os);text-align:center"><div style="font-size:1.6rem;font-weight:800">${n}</div><div class="hint" style="margin:0">${t}</div></div>`;
+ return head+`<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px">${tile(l.length,'posts')}${tile(avg?avg.toFixed(1)+' 🍊':'–','average rating')}${tile(likes,'tangerines received')}${tile(coms,'comments received')}</div><p style="margin:12px 0 4px">Most posted category: <b>${esc(cat[0])}</b> (${cat[1]})</p><p style="margin:0 0 4px">Busiest month: <b>${esc(mon[0])}</b> (${mon[1]})</p>${best&&(best.likedBy||[]).length?`<p style="margin:0 0 4px">Most liked take: <button class="link" data-a="open" data-id="${best.id}">${esc(best.title)}</button></p>`:''}${loves.length?`<p style="margin:10px 0 4px"><b>Five-tangerine favorites</b></p><div class="meta">${loves.map(p=>`<button class="tag" data-a="media" data-k="${esc(mKey(p.media))}">${esc(p.media)}</button>`).join('')}</div>`:''}${low.length?`<p style="margin:10px 0 4px"><b>Not for them</b></p><div class="meta">${low.map(p=>`<button class="tag" data-a="media" data-k="${esc(mKey(p.media))}">${esc(p.media)}</button>`).join('')}</div>`:''}</section>`+tabs}
 const promptBox=()=>{const k=liveOf(db.prompts);if(!k)return'';const n=db.posts.filter(p=>p.prompt===k.id).length;
  return `<section class="panel"><h2>💭 Weekly prompt</h2><div style="font-weight:700;font-size:1.1rem">${esc(k.title)}</div>${k.desc?`<p style="margin:6px 0 0">${esc(k.desc)}</p>`:''}<div class="actions">${me()?`<button class="btn" data-a="promptreply" data-id="${k.id}">Reply with a post</button>`:`<button class="btn" data-a="join">Log in to reply</button>`}<button class="btn ghost" data-a="prompt" data-id="${k.id}">See replies (${n})</button></div></section>`};
 function promptView(id){const k=promptOf(id);if(!k)return feedView();const l=db.posts.filter(p=>p.prompt===id);
@@ -1452,7 +1494,7 @@ const pollCard=l=>{
  const tot=l.options.reduce((s,o)=>s+o.n,0);
  return `<section class="panel"><h2>${l.kind==='thisthat'?'⚖️ This or that':'📊 Poll'}${l.closed?' (closed)':''}</h2><div style="font-weight:700;margin-bottom:8px">${esc(l.q)}</div>${l.options.map((o,i)=>{const pct=tot?Math.round(o.n*100/tot):0;return `<button class="act" style="display:block;width:100%;text-align:left;margin:6px 0;position:relative;overflow:hidden;border-radius:12px" data-a="vote" data-id="${l.id}" data-i="${i}" aria-pressed="${l.mine===i}"${l.closed?' disabled':''}><span style="position:absolute;left:0;top:0;bottom:0;width:${pct}%;background:var(--line);opacity:.55"></span><span style="position:relative">${esc(o.t)} · ${pct}% (${o.n})</span></button>`}).join('')}<p class="hint">${tot} vote${tot===1?'':'s'}${l.mine>=0?' · tap another option to change your vote':''}</p></section>`};
 const pollBox=()=>{const l=liveOf(db.polls);return l?pollCard(l):''};
-let ed={prompt:null,poll:null,bingo:null,pick:null};
+let ed={event:null,prompt:null,poll:null,bingo:null,pick:null};
 const stLabel=(list,x)=>{const s=stOf(x);return s==='draft'?'Draft':s==='archived'?'Archived':(liveOf(list)===x?'On Home':'Live')};
 const stAct=(k,x)=>{const s=stOf(x),b=(to,t)=>`<button class="link" data-a="setst" data-k="${k}" data-id="${x.id}" data-to="${to}">${t}</button>`;return s==='live'?b('archived','Archive'):s==='draft'?b('live','Publish')+b('archived','Archive'):b('live','Restore')};
 const saveBtns=(act,ex,newLabel)=>{if(!ex)return `<button class="btn" data-a="${act}">${newLabel}</button><button class="btn ghost" data-a="${act}" data-draft="1">Save as draft</button>`;if(stOf(ex)==='draft')return `<button class="btn" data-a="${act}">Publish</button><button class="btn ghost" data-a="${act}" data-draft="1">Save draft</button>`;return `<button class="btn" data-a="${act}">Save changes</button>`};
@@ -1463,9 +1505,10 @@ const adminTools=()=>{if(!isAdmin())return{};const bn=db.banner,pr=db.prompts||[
  const bgl=db.bingos||[],ep=pr.find(k=>k.id===ed.prompt),el=po.find(l=>l.id===ed.poll),eb=bgl.find(l=>l.id===ed.bingo),bingoAdmin=`<section class="panel"><h2>🎯 Bingo cards</h2><p class="hint">The newest live card shows on Home. Drafts are hidden from members. Members tick squares and can share a finished card on their profile.</p>${eb?`<p class="hint"><b>Editing:</b> ${esc(eb.title)}. Members keep their ticks by square position. Cards already shared on profiles stay as they were.</p>`:''}<label for="bg-t">Title</label><input id="bg-t" maxlength="80" placeholder="e.g. November watch bingo" value="${eb?esc(eb.title):''}"><label for="bg-c">25 squares (one per line, drafts can have fewer)</label><textarea id="bg-c" style="min-height:140px" placeholder="Watch a horror movie&#10;Read a book">${eb?esc(eb.cells.join('\n')):''}</textarea><div class="actions">${saveBtns('newbingo',eb,'Create card')}${eb?`<button class="btn ghost" data-a="cancelEdit" data-k="bingo">Cancel</button>`:''}</div>${bgl.map(l=>`<div class="cm"><span style="flex:1">${esc(l.title)} <span class="hint">${stLabel(bgl,l)} · ${ago(l.ts)}</span></span><button class="link" data-a="editbingo" data-id="${l.id}">Edit</button>${stAct('bingo',l)}<button class="link" data-a="delbingo" data-id="${l.id}">Delete</button></div>`).join('')}</section>`;
   const owner=db.owner?`<section class="panel"><h2>Admins</h2><p class="hint">You are an owner (listed in ADMIN_HANDLE). Admins you add here can see reports and stats, run polls, prompts and bingo, give team badges and approve Feature Picks. Only owners can change this list.</p>${ad.length?ad.map(id=>`<div style="display:flex;align-items:center;gap:10px;padding:4px 0;flex-wrap:wrap">${av(user(id),'sm')}<span style="flex:1 1 140px">${esc(user(id).name)} <span class="hint">@${esc(user(id).handle)}</span></span><button class="btn ghost" data-a="setadmin" data-id="${id}" data-on="0">Remove</button></div>`).join(''):'<p class="hint">No extra admins yet.</p>'}<label for="ad-add">Add an admin</label><div class="cform"><select id="ad-add">${db.profiles.filter(u=>!ad.includes(u.id)&&u.id!==db.me).map(u=>`<option value="${u.id}">${esc(u.name)} (@${esc(u.handle)})</option>`).join('')}</select><button class="btn" data-a="addadmin">Add admin</button></div></section>`:'';
  const banner=(db.owner?`<section class="panel"><h2>📣 Pinned announcement</h2><label for="bn-h">Headline (shown at the top of Home)</label><input id="bn-h" maxlength="100" value="${bn?esc(bn.title||''):''}" placeholder="e.g. New bingo card is live!"><label for="bn-t">Body (optional)</label><textarea id="bn-t" maxlength="1000" style="min-height:70px">${bn?esc(bn.text||''):''}</textarea><label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="bn-pub" style="width:auto"${!bn||bn.pub!==false?' checked':''}>Show to visitors who have not signed up</label><p class="hint" style="margin:4px 0 0">Untick this to show the announcement only to members who are logged in.</p><div class="actions"><button class="btn" data-a="setbanner">Pin it</button>${bn?'<button class="btn ghost" data-a="clearbanner">Remove</button>':''}</div></section>`:'');
+ const evl=db.events||[],ee=evl.find(k=>k.id===ed.event),events=`<section class="panel"><h2>🎃 Seasonal events</h2><p class="hint">Awards predictions, Wrapped, Halloween horror week and more. Live events show on Home. Members can tag posts to an event. Wrapped events show each member their own year in review. Drafts are hidden from members.</p>${ee?`<p class="hint"><b>Editing:</b> ${esc(ee.title)}</p>`:''}<div class="row"><div><label for="ev-k">Type</label><select id="ev-k">${EV_KINDS.map(x=>`<option value="${x[0]}"${ee&&ee.kind===x[0]?' selected':''}>${x[1]} ${x[2]}</option>`).join('')}</select></div><div><label for="ev-t">Name</label><input id="ev-t" maxlength="80" placeholder="e.g. Oscars predictions 2027" value="${ee?esc(ee.title):''}"></div></div><label for="ev-d">Details (optional)</label><input id="ev-d" maxlength="300" value="${ee?esc(ee.desc||''):''}"><div class="actions">${saveBtns('newevent',ee,'Start event')}${ee?`<button class="btn ghost" data-a="cancelEdit" data-k="event">Cancel</button>`:''}</div>${evl.map(k=>`<div class="cm"><span style="flex:1">${evEmoji(k.kind)} ${esc(k.title)} <span class="hint">${stLabel(evl,k)} · ${ago(k.ts)}</span></span><button class="link" data-a="editevent" data-id="${k.id}">Edit</button>${stAct('event',k)}<button class="link" data-a="delevent" data-id="${k.id}">Delete</button></div>`).join('')}</section>`;
  const prompts=`<section class="panel"><h2>💭 Weekly prompts</h2><p class="hint">Members reply with a post. The newest live prompt shows on Home. Drafts are hidden from members, and archived prompts stay off Home.</p>${ep?`<p class="hint"><b>Editing:</b> ${esc(ep.title)}</p>`:''}<label for="pr-t">Prompt</label><input id="pr-t" maxlength="100" placeholder="e.g. Best comfort movie" value="${ep?esc(ep.title):''}"><label for="pr-d">Details (optional)</label><input id="pr-d" maxlength="300" value="${ep?esc(ep.desc||''):''}"><div class="actions">${saveBtns('newprompt',ep,'Post prompt')}${ep?`<button class="btn ghost" data-a="cancelEdit" data-k="prompt">Cancel</button>`:''}</div>${pr.map(k=>`<div class="cm"><span style="flex:1">${esc(k.title)} <span class="hint">${stLabel(pr,k)} · ${ago(k.ts)}${k.edited?' (edited)':''}</span></span><button class="link" data-a="editprompt" data-id="${k.id}">Edit</button>${stAct('prompt',k)}<button class="link" data-a="delprompt" data-id="${k.id}">Delete</button></div>`).join('')}</section>`;
  const polls=`<section class="panel"><h2>📊 Polls and This or that</h2><p class="hint">The newest live one shows on Home. Drafts are hidden from members. For This or that, write one pair per line with a | between the two choices.</p>${el?`<p class="hint"><b>Editing:</b> ${esc(el.q)}. Votes are kept. If you change what an option means, old votes will count for the new wording.</p>`:''}<div class="row"><div><label for="po-k">Type</label><select id="po-k"${el?' disabled':''}><option value="poll"${el&&el.kind==='poll'?' selected':''}>Poll (2 to 6 options)</option><option value="thisthat"${el&&el.kind==='thisthat'?' selected':''}>This or that (3 to 9 lines, like Pizza | Burgers)</option></select></div><div><label for="po-q">Question</label><input id="po-q" maxlength="120" placeholder="e.g. Movie night snack?" value="${el?esc(el.q):''}"></div></div><label for="po-o">Options (one per line)</label><textarea id="po-o" style="min-height:80px" placeholder="Popcorn&#10;Chips">${el?esc(el.kind==='thisthat'?(el.pairs||[]).map(p=>p.a+' | '+p.b).join('\n'):(el.options||[]).map(o=>o.t).join('\n')):''}</textarea><div class="actions">${saveBtns('newpoll',el,'Create')}${el?`<button class="btn ghost" data-a="cancelEdit" data-k="poll">Cancel</button>`:''}</div>${po.map(l=>`<div class="cm" style="flex-wrap:wrap"><span style="flex:1 1 200px">${esc(l.q)} <span class="hint">${l.kind==='thisthat'?'This or that':'Poll'}${l.closed?', closed':''} · ${stLabel(po,l)}</span></span><button class="link" data-a="editpoll" data-id="${l.id}">Edit</button>${stOf(l)==='live'?`<button class="link" data-a="pollclose" data-id="${l.id}">${l.closed?'Reopen':'Close'}</button>`:''}${stAct('poll',l)}<button class="link" data-a="delpoll" data-id="${l.id}">Delete</button></div>`).join('')}</section>`;
- return {admins:owner,mods:db.owner?modsBox():'',bingo:bingoAdmin,banner,prompts,polls}};
+ return {admins:owner,mods:db.owner?modsBox():'',bingo:bingoAdmin,banner,prompts,events,polls}};
 
 /* ---------- Streaks 🔥 (saved on this device) ---------- */
 const VERB={Movie:'watched',Documentary:'watched',Show:'watched',Anime:'watched',Musical:'watched',Internet:'saw',Book:'read',Game:'played',Music:'listened to',Other:'did'};
@@ -1585,7 +1628,7 @@ function legalView(k){k=LEGAL.some(x=>x[0]===k)?k:'terms';const em=(db.about&&db
  const tabs=`<div class="filters" role="group" aria-label="Legal pages">${LEGAL.map(x=>`<button class="chip" data-a="legal" data-k="${x[0]}" aria-pressed="${x[0]===k}">${x[1]}</button>`).join('')}</div>`;
  if(isLead()&&legalEd===k)return tabs+legalForm(k,nm);
  return tabs+`<section class="panel legal">${legalEditBtn(k)}<h2>${nm}</h2><p class="hint" style="margin-top:0">Last updated ${c&&c.text?new Date(c.ts).toLocaleDateString([],{year:'numeric',month:'long',day:'numeric'}):'November 30, 2026'}</p>${legalHtml(legalText(k),em)}</section>`}
-const legalFoot=()=>`<nav class="legalfoot" aria-label="Site information">${LEGAL.map(x=>`<button class="link" data-a="legal" data-k="${x[0]}">${x[1]}</button>`).join('')}<button class="link" data-a="guide">How it works</button><button class="link" data-a="askgo">Ask the Team</button><button class="link" data-a="swaps">Swaps</button></nav>`;
+const legalFoot=()=>`<nav class="legalfoot" aria-label="Site information">${LEGAL.map(x=>`<button class="link" data-a="legal" data-k="${x[0]}">${x[1]}</button>`).join('')}<button class="link" data-a="guide">How it works</button><button class="link" data-a="askgo">Ask the Team</button>${joinOff('swaps')?'':'<button class="link" data-a="swaps">Swaps</button>'}</nav>`;
 
 /* ---------- Welcome guide ---------- */
 const guideSteps=t=>{const o=[];String(t).split('\n').forEach(l=>{l=l.trim();if(!l)return;if(l.startsWith('## ')){const h=l.slice(3).trim(),m=h.match(/^(\S+)\s+(.+)$/),em=m&&/^\p{Extended_Pictographic}/u.test(m[1]);o.push({i:em?m[1]:'🍊',h:em?m[2]:h,p:''})}else if(o.length)o[o.length-1].p+=(o[o.length-1].p?' ':'')+l});return o};
@@ -1618,6 +1661,7 @@ function swapCard(s){const u=user(s.by)||{name:'Someone'},m=me(),own=!!m&&m.id==
  const form=swapRec===s.id?`<div class="cform" style="flex-direction:column;align-items:stretch;gap:8px;margin-top:8px"><input id="rc-t-${s.id}" maxlength="80" placeholder="Title you recommend"><input id="rc-w-${s.id}" maxlength="200" placeholder="Why? (optional)"><div class="actions" style="margin:0"><button class="btn" data-a="swaprec" data-id="${s.id}">Add</button><button class="btn ghost" data-a="swapform" data-id="${s.id}">Cancel</button></div></div>`:(!s.closed?`<div class="actions" style="margin:8px 0 0"><button class="btn ghost" data-a="swapform" data-id="${s.id}">+ Recommend something</button></div>`:'');
  return `<article class="panel"><p class="hint" style="margin:0">${esc(s.type)} · ${ago(s.ts)} · ${s.closed?'✅ Found one':'Open'}</p><h3 style="margin:4px 0;font-size:1.2rem">Something like <b>${esc(s.like)}</b>?</h3><p class="hint" style="margin:0 0 8px">Asked by <button class="link pale" data-a="profile" data-id="${s.by}">${esc(u.name)}</button></p>${s.note?`<p style="margin:0 0 10px">${esc(s.note)}</p>`:''}${recs||'<p class="hint">No recommendations yet. Be the first!</p>'}${form}${own||adm?`<div class="actions" style="margin:10px 0 0">${own?`<button class="btn ghost" data-a="swapclose" data-id="${s.id}">${s.closed?'Reopen':'Mark as found'}</button>`:''}<button class="btn ghost" data-a="swapdel" data-id="${s.id}">Delete request</button></div>`:''}</article>`}
 function swapsView(){const L=db.swaps||[];
+ if(joinOff('swaps')&&!isLead())return `<section class="panel"><h2>Recommendation swaps 🔄</h2><p class="hint"><b>Swaps is closed right now.</b> Check back later.</p><button class="btn" data-a="feed">Back to Home</button></section>`;
  const ask=me()?`<section class="panel"><h2>Recommendation swaps 🔄</h2><p class="hint" style="margin-top:0">Loved something and want more like it? Ask the community. Others suggest titles, and you can like the best ones.</p>
  <div class="row"><div><label for="sw-type">Category</label><select id="sw-type">${TYPES.slice(1).map(t=>`<option>${t}</option>`).join('')}</select></div><div><label for="sw-like">I liked...</label><input id="sw-like" maxlength="80" placeholder="e.g. Dune, Hades, Fleabag"></div></div>
  <label for="sw-note">What did you love about it? (optional)</label><textarea id="sw-note" maxlength="300" style="min-height:70px" placeholder="The mood, the world, the characters..."></textarea><div class="actions"><button class="btn" data-a="swapnew">Ask for recommendations</button></div></section>`
@@ -1644,6 +1688,9 @@ function render(){
  else if(view.n==='chat')body=chatView(view.id);
  else if(view.n==='club')body=clubView(view.id);
  else if(view.n==='prompt')body=promptView(view.id);
+ else if(view.n==='media')body=mediaView(view.k);
+ else if(view.n==='event')body=eventView(view.id);
+ else if(view.n==='wrapped')body=wrappedView(view.id,view.y);
  else if(view.n==='times')body=timesView();
  else if(view.n==='about')body=aboutView();
  else if(view.n==='legal')body=legalView(view.k);
@@ -1913,8 +1960,8 @@ app.addEventListener('click',async e=>{
  else if(a==='savedraft'){if(!needUser())return;
   const d={type:g('f-type'),media:g('f-media'),title:g('f-title')||g('f-media'),rating,text:g('f-text'),spoiler:$('f-spoil').checked,draft:true};
   if(!d.media){toast('Add a title to save a draft');return}
-  if(await api('publish',{...d,prompt:pre&&pre.prompt})){const wp=pre&&pre.prompt;autoClear();pre=null;rating=0;toast('Draft saved. Find it on your profile.');const nd=(db.drafts||[]).filter(x=>x.by===db.me).sort((a,b)=>b.ts-a.ts)[0];if(wp&&nd)go({n:'post',id:nd.id});else render()}}
- else if(a==='joinoff'){const w=b.dataset.w;if(!isLead())return;if(await api('setjoinoff',{where:w,off:!joinOff(w)})){hbI=0;toast(w==='team'?(joinOff(w)?'The Team is off':'The Team is on'):(joinOff(w)?'Join us is off':'Join us is on'));render()}}
+  if(await api('publish',{...d,prompt:pre&&pre.prompt,event:g('f-event')})){const wp=pre&&pre.prompt;autoClear();pre=null;rating=0;toast('Draft saved. Find it on your profile.');const nd=(db.drafts||[]).filter(x=>x.by===db.me).sort((a,b)=>b.ts-a.ts)[0];if(wp&&nd)go({n:'post',id:nd.id});else render()}}
+ else if(a==='joinoff'){const w=b.dataset.w;if(!isLead())return;if(await api('setjoinoff',{where:w,off:!joinOff(w)})){hbI=0;toast(w==='swaps'?(joinOff(w)?'Swaps is off':'Swaps is on'):w==='team'?(joinOff(w)?'The Team is off':'The Team is on'):(joinOff(w)?'Join us is off':'Join us is on'));render()}}
  else if(a==='setfont'){const v=b.dataset.v,de=document.documentElement;if(v==='dm')delete de.dataset.font;else de.dataset.font=v;try{if(v==='dm')localStorage.removeItem('tg-font');else localStorage.setItem('tg-font',v)}catch(e){}render()}
  else if(a==='setsize'){const v=b.dataset.v,de=document.documentElement;if(v==='normal')delete de.dataset.size;else de.dataset.size=v;try{if(v==='normal')localStorage.removeItem('tg-size');else localStorage.setItem('tg-size',v)}catch(e){}render()}
  else if(a==='featinv'){menuOpen='';if(await api('featinvite',{id})){toast(p&&p.by===db.me?'Added to Feature Picks':'Invite sent to the author');render()}}
@@ -1957,10 +2004,17 @@ app.addEventListener('click',async e=>{
   const d={type:g('f-type'),media:g('f-media'),title:g('f-title')||g('f-media'),rating,text:g('f-text'),spoiler:$('f-spoil').checked};
   if(!d.media||!d.text){toast('Add a title and your review first');return}
   if(!rating){toast('Pick a star rating first');return}
-  if(await api('publish',{...d,wid:pre&&pre.wid,prompt:pre&&pre.prompt})){const jump=pre&&(pre.prompt||pre.pick);autoClear();pre=null;rating=0;toast('Take shared! 🍊');const np=db.posts.filter(x=>x.by===db.me).sort((a,b)=>b.ts-a.ts)[0];if(jump&&np)go({n:'post',id:np.id});else render()}}
+  if(await api('publish',{...d,wid:pre&&pre.wid,prompt:pre&&pre.prompt,event:g('f-event')})){const jump=pre&&(pre.prompt||pre.pick);autoClear();pre=null;rating=0;toast('Take shared! 🍊');const np=db.posts.filter(x=>x.by===db.me).sort((a,b)=>b.ts-a.ts)[0];if(jump&&np)go({n:'post',id:np.id});else render()}}
  else if(a==='follow'){if(!needUser())return;
   if(await api('follow',{id})){if($('s-res'))$('s-res').innerHTML=searchRes($('s-q').value);else render()}}
  else if(a==='prompt')go({n:'prompt',id});
+ else if(a==='media'){go({n:'media',k:b.dataset.k});window.scrollTo(0,0)}
+ else if(a==='mediareview'){if(!needUser())return;const x=db.posts.find(q=>mKey(q.media)===b.dataset.k);pre={type:x?x.type:'',media:x?x.media:''};rating=0;go({n:'compose'})}
+ else if(a==='event'){go({n:'event',id});window.scrollTo(0,0)}
+ else if(a==='eventpost'){if(!needUser())return;pre={type:'',media:'',event:id};rating=0;go({n:'compose'})}
+ else if(a==='wrapped'){go({n:'wrapped',id,y:+b.dataset.y||0});window.scrollTo(0,0)}
+ else if(a==='newevent'){if(!g('ev-t')){toast('Give the event a name first');return}const dr=b.dataset.draft==='1';if(await api('saveevent',{id:ed.event||undefined,title:g('ev-t'),desc:g('ev-d'),kind:g('ev-k'),draft:dr})){toast(dr?'Draft saved':'Saved');ed.event=null;render()}}
+ else if(a==='delevent'){if(!confirm('Delete this event? Posts stay as normal posts.'))return;if(await api('delevent',{id}))render()}
  else if(a==='promptreply'){const k=promptOf(id);if(!k)return;if(!needUser())return;pre={type:'',media:'',prompt:id,ptitle:k.title};rating=0;go({n:'compose'})}
  else if(a==='vote'){if(!needUser())return;const y=window.scrollY;if(await api('pollvote',{id,i:+b.dataset.i,c:b.dataset.c===undefined?undefined:+b.dataset.c})){render();window.scrollTo(0,y)}}
  else if(a==='setbanner'){if(!g('bn-h')){toast('Add a headline first');return}if(await api('setbanner',{title:g('bn-h'),text:g('bn-t'),pub:!!($('bn-pub')&&$('bn-pub').checked)})){toast('Announcement pinned');render()}}
@@ -1968,7 +2022,7 @@ app.addEventListener('click',async e=>{
  else if(a==='newprompt'){if(!g('pr-t')){toast('Write the prompt first');return}const dr=b.dataset.draft==='1';if(await api('saveprompt',{id:ed.prompt||undefined,title:g('pr-t'),desc:g('pr-d'),draft:dr})){toast(dr?'Draft saved':'Saved');ed.prompt=null;render()}}
  else if(a==='delprompt'){if(!confirm('Delete this prompt? Replies stay as normal posts. Archive it instead if you may want it later.'))return;if(await api('delprompt',{id}))render()}
  else if(a==='newpoll'){const dr=b.dataset.draft==='1';if(await api('savepoll',{id:ed.poll||undefined,kind:g('po-k'),q:g('po-q'),options:$('po-o').value.split('\n'),draft:dr})){toast(dr?'Draft saved':'Saved');ed.poll=null;render()}}
- else if(a==='editprompt'||a==='editpoll'||a==='editbingo'||a==='editpick'){ed[a.slice(4)]=id;render();const f=$(a==='editprompt'?'pr-t':a==='editpoll'?'po-q':a==='editpick'?'fp-m':'bg-t');if(f){f.scrollIntoView({block:'center'});f.focus()}}
+ else if(a==='editevent'||a==='editprompt'||a==='editpoll'||a==='editbingo'||a==='editpick'){ed[a.slice(4)]=id;render();const f=$(a==='editevent'?'ev-t':a==='editprompt'?'pr-t':a==='editpoll'?'po-q':a==='editpick'?'fp-m':'bg-t');if(f){f.scrollIntoView({block:'center'});f.focus()}}
  else if(a==='cancelEdit'){ed[b.dataset.k]=null;render()}
  else if(a==='pollclose'){if(await api('pollclose',{id}))render()}
  else if(a==='delpoll'){if(!confirm('Delete this poll? Archive it instead if you may want it later.'))return;if(await api('delpoll',{id}))render()}
