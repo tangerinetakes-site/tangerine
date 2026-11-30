@@ -39,16 +39,16 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:18px} #tg .bar .btn[aria-label]{padding:10px 14px;font-size:1.05rem;line-height:1} #tg .bar .btn[aria-label]{padding:10px 14px;font-size:1.05rem;line-height:1} #tg .bar .btn[aria-label]{padding:10px 14px;font-size:1.05rem;line-height:1} #tg .bar .btn[aria-label]{padding:10px 14px;font-size:1.05rem;line-height:1} #tg .bar .btn[aria-label]{padding:10px 14px;font-size:1.05rem;line-height:1} #tg .bar .btn[aria-label]{padding:10px 14px;font-size:1.05rem;line-height:1} #tg .bar .btn[aria-label]{padding:10px 14px;font-size:1.05rem;line-height:1} #tg .bar .btn[aria-label]{padding:10px 14px;font-size:1.05rem;line-height:1} #tg .bar .btn[aria-label]{padding:10px 14px;font-size:1.05rem;line-height:1} #tg .bar .btn[aria-label]{padding:10px 14px;font-size:1.05rem;line-height:1}
 #tg .who{display:flex;align-items:center;gap:8px;background:var(--os);border:2px solid transparent;border-radius:999px;padding:4px 14px 4px 4px;cursor:pointer;font-weight:700;color:var(--od)}
 #tg .bar{display:block}
-#tg.li .bar{margin-top:20px}
+#tg.li .bar{padding-top:40px}
 #tg .bar .bartop,#tg .bar .barrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%}
 #tg .bar .bartop{justify-content:space-between;flex-wrap:nowrap;margin-bottom:14px}
-#tg .bar .brand{display:flex;align-items:center;gap:12px;background:none;border:0;padding:0;cursor:pointer;color:var(--od);font:inherit;font-size:2.1rem;font-weight:800;letter-spacing:-.03em;min-width:0}
+#tg .bar .brand{display:flex;align-items:center;gap:12px;background:none;border:0;padding:0;cursor:pointer;color:var(--od);font-family:"Bricolage Grotesque","DM Sans",sans-serif;font-size:2.1rem;font-weight:800;letter-spacing:0;line-height:1.1;min-width:0}
 #tg .bar .blogo{width:60px;height:60px;object-fit:contain;flex:none}
 #tg .bar .icons{display:flex;gap:10px;align-items:center;flex:none}
 #tg .bar .btn.ib{position:relative;width:48px;height:48px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:1.1rem;line-height:1}
 #tg .bar .ib .bd{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#E24B4A;color:#fff;font-size:.7rem;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
 #tg.li .top,#tg.li .themebar{display:none}
-@media(max-width:520px){#tg.li .bar{margin-top:12px}#tg .bar .brand{font-size:1.15rem}#tg .bar .blogo{width:32px;height:32px}#tg .bar .btn.ib{width:36px;height:36px}#tg .bar .icons{gap:6px}}
+@media(max-width:520px){#tg.li .bar{padding-top:16px}#tg .bar .brand{font-size:1.15rem}#tg .bar .blogo{width:32px;height:32px}#tg .bar .btn.ib{width:36px;height:36px}#tg .bar .icons{gap:6px}}
 #tg .av{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:linear-gradient(135deg,#FFB84D,#FF8A00);flex:none;width:34px;height:34px;font-size:18px}
 #tg .av.lg{width:84px;height:84px;font-size:44px}
 #tg .av.sm{width:26px;height:26px;font-size:14px}
@@ -449,10 +449,10 @@ function bar(){const u=me();
   /* the page you are on gets a ring, like the profile chip */
   const on=n=>view&&view.n===n?' on" aria-current="page':'';
   const nav=`<button class="btn ghost${on('feed')}" data-a="feed">Home</button>`;
-  const COMM=['lists','list','listform','swaps','takes','fresh','meets','guesses'];   const lists=`<button class="btn ghost${view&&COMM.includes(view.n)?' on" aria-current="page':''}" data-a="lists">Community</button><button class="btn ghost${on('features')}" data-a="features">Feature Picks🧺</button>`;
+  const COMM=['lists','list','listform','swaps','takes','fresh','meets','guesses'];   const lists=`<button class="btn ghost${view&&COMM.includes(view.n)?' on" aria-current="page':''}" data-a="lists">Community</button><button class="btn ghost${on('features')}" data-a="features">Feature Picks🧺</button><button class="btn ghost${on('times')}" data-a="times">The Times📰</button>`;
   const searchBtn=`<button class="btn ghost ib${on('search')}" data-a="searchview" aria-label="Search" title="Search">🔍</button>`;
   const badge=n=>n?`<span class="bd">${n}</span>`:'';
-  return u?`<div class="bar"><div class="bartop"><button class="brand" data-a="feed" aria-label="Tangerine Takes home"><img class="blogo" src="/logo.png" alt="" width="40" height="40"><span>tangerine takes</span></button><div class="icons">${searchBtn}<button class="btn ghost ib${on('inbox')}" data-a="inbox" aria-label="Messages" title="Messages">✉️${badge(unread())}</button><button class="btn ghost ib${on('notes')}" data-a="notes" aria-label="Alerts" title="Alerts">🔔${badge(unreadN())}</button><button class="btn ghost ib${on('settings')}" data-a="settings" aria-label="Settings" title="Settings">⚙️</button></div></div><div class="barrow"><button class="who${view&&view.n==='profile'&&view.id===u.id?' on" aria-current="page':''}" data-a="profile" data-id="${u.id}">${av(u)}${esc(u.handle)}</button>${nav}${lists}</div></div>`
+  return u?`<div class="bar"><div class="bartop"><button class="brand" data-a="feed" aria-label="Tangerine Takes home"><img class="blogo" src="/logo.png" alt="" width="40" height="40"><span>Tangerine Takes</span></button><div class="icons">${searchBtn}<button class="btn ghost ib${on('inbox')}" data-a="inbox" aria-label="Messages" title="Messages">✉️${badge(unread())}</button><button class="btn ghost ib${on('notes')}" data-a="notes" aria-label="Alerts" title="Alerts">🔔${badge(unreadN())}</button><button class="btn ghost ib${on('settings')}" data-a="settings" aria-label="Settings" title="Settings">⚙️</button></div></div><div class="barrow"><button class="who${view&&view.n==='profile'&&view.id===u.id?' on" aria-current="page':''}" data-a="profile" data-id="${u.id}">${av(u)}${esc(u.handle)}</button>${nav}${lists}</div></div>`
   :`<div class="bar"><div class="barrow"><button class="btn" data-a="join">Sign up or log in</button>${nav}${lists}${searchBtn}</div></div>`}
 
 function avPicker(sel){return `<div class="avpick" id="avpick" role="group" aria-label="Pick an avatar">${AVATAR_ROWS.map(r=>`<div class="avrow">${r.map(a=>`<button type="button" data-a="pickav" data-v="${a}" aria-pressed="${a===sel}">${a}</button>`).join('')}</div>`).join('')}</div>`}
