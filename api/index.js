@@ -7,7 +7,7 @@ const redis = Redis.fromEnv({ automaticDeserialization: false });
 const PIECES = ["users", "posts", "lists", "msgs", "clubs", "cmsgs", "features", "meta", "tposts", "pitches", "flipbooks"];
 /* CHANGED: "picks" added (Fresh pick list with draft / live / archived) */
 /* CHANGED: "issues" added (Zine issues, written by Editorial) */
-const META = ["reports", "pick", "picks", "suspended", "sessions", "resets", "fails", "core", "admins", "mods", "banner", "prompts", "polls", "bingos", "reposts", "about", "times", "crew", "tstaff", "pitchOpen", "joinOff", "idOn", "idqr", "issues"];
+const META = ["reports", "pick", "picks", "suspended", "sessions", "resets", "fails", "core", "admins", "mods", "banner", "prompts", "polls", "bingos", "reposts", "about", "times", "crew", "tstaff", "pitchOpen", "joinOff", "idOn", "idqr", "issues", "legal", "asks", "askOpen", "swaps"];
 const pack = v => gzipSync(JSON.stringify(v)).toString("base64");
 const unpack = s => JSON.parse(gunzipSync(Buffer.from(s, "base64")).toString());
 async function load() {
@@ -39,6 +39,10 @@ async function load() {
   db.pitchOpen = !!db.pitchOpen;
   if (!Array.isArray(db.issues)) db.issues = [];
   db.idOn = !!db.idOn;
+  if (!db.legal || typeof db.legal !== "object" || Array.isArray(db.legal)) db.legal = {};
+  if (!Array.isArray(db.asks)) db.asks = [];
+  if (!Array.isArray(db.swaps)) db.swaps = [];
+  db.askOpen = !!db.askOpen;
   if (typeof db.idqr !== "string") db.idqr = "";
   /* CHANGED: "team" added so the lead admin can turn The Team section on and off */
   db.joinOff = { home: !!(db.joinOff && db.joinOff.home), times: !!(db.joinOff && db.joinOff.times), team: !!(db.joinOff && db.joinOff.team) };
@@ -93,9 +97,17 @@ const isModU = (db, u) => !!(u && db.mods.includes(u.id));
 const rolesOf = (db, id) => (id && Array.isArray(db.core[id]) ? db.core[id] : []);
 const tRolesOf = (db, id) => (id && Array.isArray(db.tstaff[id]) ? db.tstaff[id] : []);
 
+/* BACKUP: list of every photo id the site uses (post photos, Times photos, flipbook pages, member ID photos, QR). */
+const imgIdsOf = db => [...new Set([
+  ...db.posts.map(p => p.img), ...db.features.map(f => f.img), ...db.tposts.map(p => p.img),
+  ...db.flipbooks.flatMap(f => f.pages || []), ...db.users.map(u => u.idpic), db.idqr
+].filter(x => typeof x === "string" && x))];
+
 class E extends Error {}
 const bad = m => { throw new E(m); };
 const sha = s => createHash("sha256").update(String(s)).digest("hex");
+/* Anonymous questions: only this one-way code is kept, never the member id */
+const askHash = id => sha("ask:" + id);
 const id8 = () => randomUUID().replace(/-/g, "").slice(0, 10);
 const clip = (s, n) => String(s == null ? "" : s).trim().slice(0, n);
 const hashPw = pw => { const s = randomBytes(16).toString("hex"); return s + ":" + scryptSync(pw, s, 32).toString("hex"); };
@@ -106,7 +118,7 @@ const checkPw = (pw, h) => {
   return a.length === b.length && timingSafeEqual(a, b);
 };
 const emailOk = e => e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
-const fresh = () => ({ users: [], posts: [], lists: [], msgs: [], clubs: [], cmsgs: [], features: [], core: {}, crew: {}, tstaff: {}, tposts: [], pitches: [], flipbooks: [], pitchOpen: false, issues: [], idOn: false, idqr: "", joinOff: { home: false, times: false, team: false }, admins: [], mods: [], banner: null, about: null, times: null, prompts: [], polls: [], bingos: [], reposts: [], reports: [], pick: null, picks: [], suspended: [], sessions: {}, resets: {}, fails: {} });
+const fresh = () => ({ users: [], posts: [], lists: [], msgs: [], clubs: [], cmsgs: [], features: [], core: {}, crew: {}, tstaff: {}, tposts: [], pitches: [], flipbooks: [], pitchOpen: false, issues: [], idOn: false, idqr: "", legal: {}, asks: [], askOpen: false, swaps: [], joinOff: { home: false, times: false, team: false }, admins: [], mods: [], banner: null, about: null, times: null, prompts: [], polls: [], bingos: [], reposts: [], reports: [], pick: null, picks: [], suspended: [], sessions: {}, resets: {}, fails: {} });
 const U = (db, id) => db.users.find(u => u.id === id);
 const TP = (db, id) => db.tposts.find(x => x.id === id) || db.flipbooks.find(x => x.id === id) || bad("Piece not found");
 
@@ -280,6 +292,18 @@ function out(db, uid, extra) {
       /* CHANGED: an announcement can be hidden from visitors who are not logged in (pub === false) */
       banner: db.banner && (uid || db.banner.pub !== false) ? db.banner : null,
       about: db.about || null,
+      legal: db.legal || {},
+      /* Ask the Team: unanswered questions are only sent to the team and to the person who asked. The asker code is never sent. */
+      asks: (() => {
+        const rv = !!(me && canReviewPitch(db, me.id)), h = uid ? askHash(uid) : "";
+        return db.asks.filter(q => q.a || rv || (h && q.h === h)).slice().sort((x, y) => y.ts - x.ts)
+          .map(q => ({ id: q.id, q: q.q, a: q.a || "", ts: q.ts, at: q.at || 0, ab: q.ab || "", mine: !!h && q.h === h }));
+      })(),
+      askOpen: !!db.askOpen,
+      swaps: db.swaps.filter(s => !bs.has(s.by)).slice().sort((x, y) => y.ts - x.ts).map(s => ({
+        ...s,
+        recs: (s.recs || []).filter(r => !bs.has(r.by)).map(r => ({ ...r, likedBy: (r.likedBy || []).filter(x => !bs.has(x)) }))
+      })),
       times: db.times || null,
       /* CHANGED: Times drafts are only sent to publishers and admins */
       tposts: db.tposts.filter(x => !x.draft || canTimes).slice().sort((x, y) => y.ts - x.ts).map(({ pub, ...p }) => ({
@@ -769,6 +793,9 @@ export default async function handler(req, res) {
         db.admins = db.admins.filter(x => x !== id);
         db.mods = db.mods.filter(x => x !== id);
         db.polls.forEach(l => { delete l.votes[id]; });
+        db.asks = db.asks.filter(x => x.h !== askHash(id));
+        db.swaps = db.swaps.filter(x => x.by !== id);
+        db.swaps.forEach(x => { x.recs = (x.recs || []).filter(k => k.by !== id); x.recs.forEach(k => { k.likedBy = (k.likedBy || []).filter(z => z !== id); }); });
         db.bingos.forEach(l => { delete l.marks[id]; });
         db.msgs = db.msgs.filter(x => x.from !== id && x.to !== id);
         db.reports = db.reports.filter(r => r.by !== id && (db.posts.some(p => p.id === r.pid) || db.tposts.some(p => p.id === r.pid) || db.flipbooks.some(p => p.id === r.pid)));
@@ -1218,6 +1245,119 @@ export default async function handler(req, res) {
         break;
       }
 
+      /* ---- BACKUP (lead admin only): the site downloads the data one piece at a time, then the photos 3 at a time ---- */
+      case "backup": {
+        if (!isOwner()) bad("Lead admin only");
+        if (d.piece) {
+          const k = PIECES.includes(d.piece) ? d.piece : bad("Unknown piece");
+          /* login sessions, reset links and failed-login counters are left out on purpose */
+          extra.piece = k === "meta"
+            ? Object.fromEntries(META.filter(m => !["sessions", "resets", "fails"].includes(m)).map(m => [m, db[m]]))
+            : db[k];
+        } else { extra.pieces = PIECES; extra.imgIds = imgIdsOf(db); }
+        break;
+      }
+      case "backupimg": {
+        if (!isOwner()) bad("Lead admin only");
+        const ids = (Array.isArray(d.ids) ? d.ids : []).slice(0, 3).map(x => String(x).replace(/[^a-z0-9]/gi, "").slice(0, 20)).filter(Boolean);
+        const vals = ids.length ? await redis.mget(...ids.map(k => "tg:img:" + k)) : [];
+        extra.imgs = {};
+        ids.forEach((k, i) => { if (typeof vals[i] === "string") extra.imgs[k] = vals[i]; });
+        break;
+      }
+
+      /* ---- Terms / Privacy / Rules / Welcome guide text, edited by the lead admin (empty text = back to the original) ---- */
+      case "setlegal": {
+        if (!isOwner()) bad("Lead admin only");
+        const k = ["terms", "privacy", "rules", "guide"].includes(d.k) ? d.k : bad("Unknown page");
+        const text = String(d.text == null ? "" : d.text).replace(/\r/g, "").trim().slice(0, 12000);
+        if (text) db.legal[k] = { text, ts: Date.now() }; else delete db.legal[k];
+        break;
+      }
+
+      /* ---- Ask the Team: anonymous questions, answered by the team (admins, Times publishers, Editorial editors) ---- */
+      case "ask": {
+        const m = me(), q = clip(d.q, 300);
+        if (!db.askOpen) bad("The question box is closed right now");
+        if (!q) bad("Write your question first");
+        const h = askHash(m.id);
+        if (db.asks.filter(x => x.h === h && !x.a).length >= 3) bad("You have 3 questions waiting. Wait for an answer first.");
+        if (db.asks.length >= 300) bad("The question box is full. Please try again later.");
+        db.asks.push({ id: id8(), h, q, ts: Date.now(), a: "", at: 0, ab: "" });
+        break;
+      }
+      case "askanswer": {
+        const m = me();
+        if (!canReviewPitch(db, m.id)) bad("Only the team can answer");
+        const x = db.asks.find(k => k.id === d.id) || bad("Question not found");
+        const a2 = clip(d.a, 1500);
+        if (!a2) bad("Write an answer first");
+        x.a = a2; x.at = Date.now(); x.ab = m.id;
+        break;
+      }
+      case "askdel": {
+        const m = me(), x = db.asks.find(k => k.id === d.id) || bad("Question not found");
+        if (!canReviewPitch(db, m.id) && !(x.h === askHash(m.id) && !x.a)) bad("Not allowed");
+        db.asks = db.asks.filter(k => k !== x);
+        break;
+      }
+      case "setaskopen": {
+        if (!isOwner()) bad("Lead admin only");
+        db.askOpen = !!d.on;
+        break;
+      }
+
+      /* ---- Recommendation swaps: "tell me something like X" ---- */
+      case "swapnew": {
+        const m = me(), type = TYPES.includes(clip(d.type, 20)) ? clip(d.type, 20) : bad("Pick a category");
+        const like = clip(d.like, 80), nt = clip(d.note, 300);
+        if (!like) bad("Tell us what you liked first");
+        if (db.swaps.filter(x => x.by === m.id && !x.closed).length >= 5) bad("You have 5 open requests. Mark one as found first.");
+        if (db.swaps.length >= 200) bad("There are too many requests right now");
+        db.swaps.push({ id: id8(), by: m.id, type, like, note: nt, ts: Date.now(), closed: false, recs: [] });
+        break;
+      }
+      case "swaprec": {
+        const m = me(), s2 = db.swaps.find(x => x.id === d.id) || bad("Request not found");
+        const t2 = clip(d.t, 80), why = clip(d.why, 200);
+        if (!t2) bad("Add the title you recommend");
+        if (s2.closed) bad("This request is closed");
+        if (blockedSet(db, m.id).has(s2.by)) bad("Not allowed");
+        s2.recs = s2.recs || [];
+        if (s2.recs.length >= 30) bad("This request has enough recommendations");
+        if (s2.recs.filter(r => r.by === m.id).length >= 3) bad("You can add up to 3 recommendations per request");
+        s2.recs.push({ id: id8(), by: m.id, t: t2, why, ts: Date.now(), likedBy: [] });
+        break;
+      }
+      case "swaplike": {
+        const m = me(), s2 = db.swaps.find(x => x.id === d.id) || bad("Request not found");
+        const r2 = (s2.recs || []).find(x => x.id === d.r) || bad("Recommendation not found");
+        if (blockedSet(db, m.id).has(r2.by)) bad("Not allowed");
+        r2.likedBy = r2.likedBy || [];
+        const k = r2.likedBy.indexOf(m.id);
+        if (k >= 0) r2.likedBy.splice(k, 1); else r2.likedBy.push(m.id);
+        break;
+      }
+      case "swapclose": {
+        const m = me(), s2 = db.swaps.find(x => x.id === d.id) || bad("Request not found");
+        if (s2.by !== m.id) bad("Only the person who asked can do this");
+        s2.closed = !s2.closed;
+        break;
+      }
+      case "swapdelrec": {
+        const m = me(), s2 = db.swaps.find(x => x.id === d.id) || bad("Request not found");
+        const r2 = (s2.recs || []).find(x => x.id === d.r) || bad("Recommendation not found");
+        if (r2.by !== m.id && s2.by !== m.id && !isAdmin()) bad("Not allowed");
+        s2.recs = s2.recs.filter(x => x !== r2);
+        break;
+      }
+      case "swapdel": {
+        const m = me(), s2 = db.swaps.find(x => x.id === d.id) || bad("Request not found");
+        if (s2.by !== m.id && !isAdmin()) bad("Not allowed");
+        db.swaps = db.swaps.filter(x => x !== s2);
+        break;
+      }
+
       case "mailtest": {
         if (!isOwner()) bad("Lead admin only");
         const m = me();
@@ -1504,6 +1644,8 @@ export default async function handler(req, res) {
     return send({ error: "Something went wrong, try again" });
   }
   if (a === "tpage" || a === "tpagedrop") return send({ ok: true, ...extra });
+  /* BACKUP: send only the backup data, no site state, and never save */
+  if (a === "backup" || a === "backupimg") return send({ ok: true, ...extra });
   if (dirty) await save(db, raw);
   if (mails.length) await Promise.allSettled(mails.map(f => f()));
   return send(out(db, uid, extra));
