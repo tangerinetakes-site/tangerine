@@ -7,7 +7,8 @@ const redis = Redis.fromEnv({ automaticDeserialization: false });
 const PIECES = ["users", "posts", "lists", "msgs", "clubs", "cmsgs", "features", "meta", "tposts", "pitches", "flipbooks"];
 /* CHANGED: "picks" added (Fresh pick list with draft / live / archived) */
 /* CHANGED: "issues" added (Zine issues, written by Editorial) */
-const META = ["reports", "pick", "picks", "suspended", "sessions", "resets", "fails", "core", "admins", "mods", "banner", "prompts", "polls", "bingos", "reposts", "about", "times", "crew", "tstaff", "pitchOpen", "joinOff", "idOn", "idqr", "issues", "legal", "asks", "askOpen", "swaps"];
+/* CHANGED: "events" added (seasonal events: awards predictions, Wrapped, horror week, custom) */
+const META = ["reports", "pick", "picks", "suspended", "sessions", "resets", "fails", "core", "admins", "mods", "banner", "prompts", "polls", "bingos", "reposts", "about", "times", "crew", "tstaff", "pitchOpen", "joinOff", "idOn", "idqr", "issues", "legal", "asks", "askOpen", "swaps", "events"];
 const pack = v => gzipSync(JSON.stringify(v)).toString("base64");
 const unpack = s => JSON.parse(gunzipSync(Buffer.from(s, "base64")).toString());
 async function load() {
@@ -42,10 +43,12 @@ async function load() {
   if (!db.legal || typeof db.legal !== "object" || Array.isArray(db.legal)) db.legal = {};
   if (!Array.isArray(db.asks)) db.asks = [];
   if (!Array.isArray(db.swaps)) db.swaps = [];
+  if (!Array.isArray(db.events)) db.events = [];
   db.askOpen = !!db.askOpen;
   if (typeof db.idqr !== "string") db.idqr = "";
   /* CHANGED: "team" added so the lead admin can turn The Team section on and off */
-  db.joinOff = { home: !!(db.joinOff && db.joinOff.home), times: !!(db.joinOff && db.joinOff.times), team: !!(db.joinOff && db.joinOff.team) };
+  /* CHANGED: "swaps" added so the lead admin can turn Swaps on and off from Home */
+  db.joinOff = { home: !!(db.joinOff && db.joinOff.home), times: !!(db.joinOff && db.joinOff.times), team: !!(db.joinOff && db.joinOff.team), swaps: !!(db.joinOff && db.joinOff.swaps) };
   if (!Array.isArray(db.mods)) db.mods = [];
   /* CHANGED: credits (written by, art, layout, cover, review, published, operations) are now lists so a piece can have more than one person. Old single ids become one-person lists. */
   [...db.tposts, ...db.flipbooks].forEach(x => ["by", "art", "layout", "cpub", "ops", "cover", "review"].forEach(f => { x[f] = Array.isArray(x[f]) ? x[f] : x[f] ? [x[f]] : []; }));
@@ -75,6 +78,8 @@ const TSEC = ["movies", "books", "games", "music", "culture", "magazine"];
 const TROLES = ["publisher", "writer", "artist", "operations", "publication"];
 /* CHANGED: more Times types */
 const TKINDS = ["Article", "Analysis", "Explainer", "Listicle", "Review", "Essay", "Recommendation"];
+/* Seasonal event types: awards predictions, Wrapped (year in review), horror week, anything else */
+const EVENT_KINDS = ["predictions", "wrapped", "horror", "custom"];
 const DAY = 864e5;
 /* CHANGED: activity status. No status = live, so old items keep working.
    "draft" = admins only. "archived" = hidden from Home (and from members, except archived prompts, which stay linked from old replies). */
@@ -118,7 +123,7 @@ const checkPw = (pw, h) => {
   return a.length === b.length && timingSafeEqual(a, b);
 };
 const emailOk = e => e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
-const fresh = () => ({ users: [], posts: [], lists: [], msgs: [], clubs: [], cmsgs: [], features: [], core: {}, crew: {}, tstaff: {}, tposts: [], pitches: [], flipbooks: [], pitchOpen: false, issues: [], idOn: false, idqr: "", legal: {}, asks: [], askOpen: false, swaps: [], joinOff: { home: false, times: false, team: false }, admins: [], mods: [], banner: null, about: null, times: null, prompts: [], polls: [], bingos: [], reposts: [], reports: [], pick: null, picks: [], suspended: [], sessions: {}, resets: {}, fails: {} });
+const fresh = () => ({ users: [], posts: [], lists: [], msgs: [], clubs: [], cmsgs: [], features: [], core: {}, crew: {}, tstaff: {}, tposts: [], pitches: [], flipbooks: [], pitchOpen: false, issues: [], idOn: false, idqr: "", legal: {}, asks: [], askOpen: false, swaps: [], events: [], joinOff: { home: false, times: false, team: false, swaps: false }, admins: [], mods: [], banner: null, about: null, times: null, prompts: [], polls: [], bingos: [], reposts: [], reports: [], pick: null, picks: [], suspended: [], sessions: {}, resets: {}, fails: {} });
 const U = (db, id) => db.users.find(u => u.id === id);
 const TP = (db, id) => db.tposts.find(x => x.id === id) || db.flipbooks.find(x => x.id === id) || bad("Piece not found");
 
@@ -304,6 +309,8 @@ function out(db, uid, extra) {
         ...s,
         recs: (s.recs || []).filter(r => !bs.has(r.by)).map(r => ({ ...r, likedBy: (r.likedBy || []).filter(x => !bs.has(x)) }))
       })),
+      /* Seasonal events: drafts are only sent to admins */
+      events: db.events.filter(k => admin || stOf(k) !== "draft").slice().sort((a, b) => b.ts - a.ts).map(k => ({ ...k, status: stOf(k) })),
       times: db.times || null,
       /* CHANGED: Times drafts are only sent to publishers and admins */
       tposts: db.tposts.filter(x => !x.draft || canTimes).slice().sort((x, y) => y.ts - x.ts).map(({ pub, ...p }) => ({
@@ -472,6 +479,9 @@ export default async function handler(req, res) {
         if (draft) post.draft = true;
         const pr = d.prompt && db.prompts.find(x => x.id === d.prompt);
         if (pr) post.prompt = pr.id;
+        /* Seasonal event tag: only a live event that is not a Wrapped event */
+        const ev = d.event && db.events.find(x => x.id === d.event && isLive(x) && x.kind !== "wrapped");
+        if (ev) post.event = ev.id;
         db.posts.push(post);
         if (!draft) {
           if (d.wid) m.watch = m.watch.filter(w => w.id !== d.wid);
@@ -830,7 +840,7 @@ export default async function handler(req, res) {
       /* ---- CHANGED: move any activity between live, draft and archived ---- */
       case "setstatus": {
         const to = d.to === "draft" || d.to === "archived" ? d.to : "live";
-        const list = { pick: db.picks, prompt: db.prompts, poll: db.polls, bingo: db.bingos }[d.k] || bad("Unknown activity");
+        const list = { pick: db.picks, prompt: db.prompts, poll: db.polls, bingo: db.bingos, event: db.events }[d.k] || bad("Unknown activity");
         if (d.k === "pick" ? !isOwner() : !isAdmin()) bad(d.k === "pick" ? "Lead admin only" : "Admins only");
         const x = list.find(i => i.id === d.id) || bad("Not found");
         if (to === "live") {
@@ -1187,7 +1197,8 @@ export default async function handler(req, res) {
       case "setjoinoff": {
         if (!isOwner()) bad("Lead admin only");
         /* CHANGED: "team" added (turns The Team section on the Times pages off and on) */
-        if (d.where !== "home" && d.where !== "times" && d.where !== "team") bad("Unknown place");
+        /* CHANGED: "swaps" added (turns Swaps on Home off and on) */
+        if (d.where !== "home" && d.where !== "times" && d.where !== "team" && d.where !== "swaps") bad("Unknown place");
         db.joinOff[d.where] = !!d.off;
         break;
       }
@@ -1310,6 +1321,8 @@ export default async function handler(req, res) {
       /* ---- Recommendation swaps: "tell me something like X" ---- */
       case "swapnew": {
         const m = me(), type = TYPES.includes(clip(d.type, 20)) ? clip(d.type, 20) : bad("Pick a category");
+        /* CHANGED: no new requests while the lead admin has Swaps turned off */
+        if (db.joinOff.swaps) bad("Swaps is closed right now");
         const like = clip(d.like, 80), nt = clip(d.note, 300);
         if (!like) bad("Tell us what you liked first");
         if (db.swaps.filter(x => x.by === m.id && !x.closed).length >= 5) bad("You have 5 open requests. Mark one as found first.");
@@ -1321,6 +1334,7 @@ export default async function handler(req, res) {
         const m = me(), s2 = db.swaps.find(x => x.id === d.id) || bad("Request not found");
         const t2 = clip(d.t, 80), why = clip(d.why, 200);
         if (!t2) bad("Add the title you recommend");
+        if (db.joinOff.swaps) bad("Swaps is closed right now");
         if (s2.closed) bad("This request is closed");
         if (blockedSet(db, m.id).has(s2.by)) bad("Not allowed");
         s2.recs = s2.recs || [];
@@ -1475,6 +1489,31 @@ export default async function handler(req, res) {
         db.prompts = db.prompts.filter(x => x.id !== d.id);
         break;
       }
+
+      /* ---- Seasonal events (admins): awards predictions, Wrapped, horror week, custom. Can be saved as drafts. ---- */
+      case "saveevent": {
+        if (!isAdmin()) bad("Admins only");
+        const title = clip(d.title, 80), desc = clip(d.desc, 300);
+        const kind = EVENT_KINDS.includes(d.kind) ? d.kind : "custom";
+        if (!title) bad("Give the event a name first");
+        if (d.id) {
+          const k = db.events.find(x => x.id === d.id) || bad("Event not found");
+          const wasDraft = stOf(k) === "draft";
+          Object.assign(k, { title, desc, kind, edited: true });
+          if (wasDraft && !d.draft) { k.status = "live"; k.ts = Date.now(); }
+          break;
+        }
+        if (db.events.length >= 100) bad("Delete some old events first");
+        db.events.push({ id: id8(), title, desc, kind, by: uid, ts: Date.now(), status: d.draft ? "draft" : "live" });
+        break;
+      }
+      case "delevent": {
+        if (!isAdmin()) bad("Admins only");
+        db.events = db.events.filter(x => x.id !== d.id);
+        db.posts.forEach(p => { if (p.event === d.id) delete p.event; });
+        break;
+      }
+
       /* ---- CHANGED: polls and This or that can be saved as drafts (drafts may be incomplete) ---- */
       case "savepoll": {
         if (!isAdmin()) bad("Admins only");
