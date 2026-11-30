@@ -304,7 +304,12 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .tt-dots{display:flex;align-items:center;gap:8px}
 #tg .tt-dots button{width:12px;height:12px;min-width:0;min-height:0;padding:0;margin:0;border:0;border-radius:999px;background:var(--line);cursor:pointer;transition:width .25s,background-color .25s}
 #tg .tt-dots button[aria-current="true"]{width:28px;background:var(--o)}
-#tg .tt-hero{margin-bottom:30px}
+#tg .tt-hero{margin-bottom:30px;position:relative}
+#tg .tt-arrows{position:absolute;top:0;left:0;right:12px;aspect-ratio:16/9;display:flex;justify-content:space-between;align-items:center;padding:0 10px;pointer-events:none;z-index:2}
+#tg .tt-arrows button{pointer-events:auto;width:42px;height:42px;min-width:0;min-height:0;padding:0 0 2px;margin:0;border:0;border-radius:999px;background:rgba(255,255,255,.88);color:#2b1608;font-size:22px;font-weight:800;line-height:1;cursor:pointer;display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.3);transition:background-color .2s,transform .12s}
+#tg .tt-arrows button:hover{background:var(--o);color:#fff}
+#tg .tt-arrows button:active{transform:scale(.92)}
+@media(max-width:600px){#tg .tt-arrows{padding:0 6px}#tg .tt-arrows button{width:34px;height:34px;font-size:18px}}
 #tg .tt-sh{font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-weight:900;font-size:clamp(1.6rem,5vw,2.2rem);letter-spacing:-.01em;color:var(--ink);margin:6px 0 16px;padding-bottom:10px;border-bottom:4px solid var(--o)}
 #tg .tt-feat{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:0 22px}
 #tg .tt-featsec{margin-bottom:12px}
@@ -963,7 +968,7 @@ const ttRow=p=>`<article class="tt-row${p.img?'':' tt-noimg'}">${p.img?`<button 
 let ttCarI=0;
 const ttMotion=()=>window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
 const ttSlide=p=>`<div class="tt-sl">${p.img?`<button class="tt-imgb" data-a="tpost" data-id="${p.id}" aria-label="Read ${esc(p.title)}"><img class="tt-img" src="/api?img=${p.img}" alt=""></button>`:''}<div class="tt-sl-b"><span class="hint">${ttMeta(p)} · ${ttDate(p.ts)}</span><h3 class="tt-sl-h"><button data-a="tpost" data-id="${p.id}">${esc(p.title)}</button></h3>${ttCredits(p)}<p class="tt-ex">${esc(excerpt(p.text))}</p></div></div>`;
-const ttHero=list=>{const l=list.slice(0,5);return `<section class="tt-hero" aria-label="Latest pieces"><div class="tt-car" tabindex="0" aria-label="Latest pieces${l.length>1?', swipe for the next ones':''}">${l.map(ttSlide).join('')}</div>${l.length>1?`<div class="tt-cbar"><button class="link" data-a="ttcar" data-d="-1" aria-label="Previous piece">←</button><span class="tt-dots">${l.map((_,i)=>`<button data-a="ttdot" data-i="${i}" aria-label="Show piece ${i+1}" aria-current="${i===0}"></button>`).join('')}</span><button class="link" data-a="ttcar" data-d="1" aria-label="Next piece">→</button></div>`:''}</section>`};
+const ttHero=list=>{const l=list.slice(0,5);return `<section class="tt-hero" aria-label="Latest pieces"><div class="tt-car" tabindex="0" aria-label="Latest pieces${l.length>1?', swipe for the next ones':''}">${l.map(ttSlide).join('')}</div>${l.length>1?`<div class="tt-arrows"><button type="button" data-a="ttcar" data-d="-1" aria-label="Previous piece">←</button><button type="button" data-a="ttcar" data-d="1" aria-label="Next piece">→</button></div><div class="tt-cbar"><span class="tt-dots">${l.map((_,i)=>`<button data-a="ttdot" data-i="${i}" aria-label="Show piece ${i+1}" aria-current="${i===0}"></button>`).join('')}</span></div>`:''}</section>`};
 const ttFeatured=(tp,can)=>{const fl=tp.filter(x=>x.feat).sort((x,y)=>y.feat-x.feat).slice(0,6);
  if(fl.length)return `<section class="tt-featsec"><h2 class="tt-sh">Featured</h2><div class="tt-feat">${fl.map(ttCard).join('')}</div></section>`;
  return can?`<section class="tt-featsec"><h2 class="tt-sh">Featured</h2><p class="hint">Nothing featured yet. Tap "☆ Feature this" on a piece to show it here (up to 6).</p></section>`:''};
