@@ -322,11 +322,13 @@ function out(db, uid, extra) {
       })),
       /* Seasonal events: drafts are only sent to admins */
       events: db.events.filter(k => admin || stOf(k) !== "draft").slice().sort((a, b) => b.ts - a.ts).map(k => ({ ...k, status: stOf(k) })),
-      /* Hot takes and Fresh takes (unpopular opinions): only the counts and my own vote are sent, never who voted */
+      /* Hot takes and Fresh takes (unpopular opinions): only the counts and my own vote are sent, never who voted.
+         Comments on a take are sent without the people on my block list. */
       takes: db.takes.filter(t => !bs.has(t.by)).slice().sort((a, b) => b.ts - a.ts).slice(0, 200).map(t => ({
         id: t.id, by: t.by, t: t.t, type: t.type, ts: t.ts, kind: t.kind === "fresh" ? "fresh" : "hot",
         a: (t.agree || []).filter(x => !bs.has(x)).length, d: (t.disagree || []).filter(x => !bs.has(x)).length,
-        mine: uid ? ((t.agree || []).includes(uid) ? 1 : (t.disagree || []).includes(uid) ? -1 : 0) : 0
+        mine: uid ? ((t.agree || []).includes(uid) ? 1 : (t.disagree || []).includes(uid) ? -1 : 0) : 0,
+        comments: (t.comments || []).filter(c => !bs.has(c.by)).map(c => ({ id: c.id, by: c.by, t: c.t, ts: c.ts, spoiler: !!c.spoiler }))
       })),
       /* Guess the title (a Home activity): drafts and archived puzzles are only sent to the writer and to admins.
          The answer is only sent to the person who wrote it, admins, people who solved it, or once it is closed. */
@@ -848,14 +850,14 @@ export default async function handler(req, res) {
         db.swaps.forEach(x => { x.recs = (x.recs || []).filter(k => k.by !== id); x.recs.forEach(k => { k.likedBy = (k.likedBy || []).filter(z => z !== id); }); });
         db.bingos.forEach(l => { delete l.marks[id]; });
         db.takes = db.takes.filter(x => x.by !== id);
-        db.takes.forEach(x => { x.agree = (x.agree || []).filter(k => k !== id); x.disagree = (x.disagree || []).filter(k => k !== id); });
+        db.takes.forEach(x => { x.agree = (x.agree || []).filter(k => k !== id); x.disagree = (x.disagree || []).filter(k => k !== id); x.comments = (x.comments || []).filter(c => c.by !== id); });
         db.guesses = db.guesses.filter(x => x.by !== id);
         db.guesses.forEach(x => { x.solved = (x.solved || []).filter(k => k.by !== id); if (x.tries) delete x.tries[id]; });
         db.meets = db.meets.filter(x => x.by !== id);
         db.meets.forEach(x => { x.going = (x.going || []).filter(k => k !== id); x.comments = (x.comments || []).filter(c => c.by !== id); if (gone.has(x.club)) x.club = ""; });
         db.challenges.forEach(x => { if (x.prog) delete x.prog[id]; });
         db.msgs = db.msgs.filter(x => x.from !== id && x.to !== id);
-        db.reports = db.reports.filter(r => r.by !== id && (db.posts.some(p => p.id === r.pid) || db.tposts.some(p => p.id === r.pid) || db.flipbooks.some(p => p.id === r.pid)));
+        db.reports = db.reports.filter(r => r.by !== id && (db.posts.some(p => p.id === r.pid) || db.tposts.some(p => p.id === r.pid) || db.flipbooks.some(p => p.id === r.pid) || db.takes.some(p => p.id === r.pid)));
         db.suspended = db.suspended.filter(x => x !== id);
         dropSessions(db, id);
         uid = null; extra.token = "";
@@ -1426,7 +1428,7 @@ export default async function handler(req, res) {
         if (!t) bad(kind === "fresh" ? "Write your fresh take first" : "Write your hot take first");
         if (db.takes.filter(x => x.by === m.id && (x.kind === "fresh" ? "fresh" : "hot") === kind).length >= 10) bad("You have 10 up. Delete an old one first.");
         if (db.takes.length >= 600) bad("There are too many takes right now");
-        db.takes.push({ id: id8(), by: m.id, t, type, kind, ts: Date.now(), agree: [], disagree: [] });
+        db.takes.push({ id: id8(), by: m.id, t, type, kind, ts: Date.now(), agree: [], disagree: [], comments: [] });
         break;
       }
       case "takevote": {
@@ -1444,6 +1446,41 @@ export default async function handler(req, res) {
         const m = me(), x = db.takes.find(k => k.id === d.id) || bad("Take not found");
         if (x.by !== m.id && !isAdmin()) bad("Not allowed");
         db.takes = db.takes.filter(k => k !== x);
+        /* reports about this take and its comments are no longer needed */
+        db.reports = db.reports.filter(r => !(r.tk && r.pid === x.id));
+        break;
+      }
+      /* ---- Comments on Hot takes and Fresh takes ---- */
+      case "takecomment": {
+        const m = me(), x = db.takes.find(k => k.id === d.id) || bad("Take not found"), t = clip(d.t, 300);
+        if (!t) bad("Write a comment first");
+        if (blockedSet(db, m.id).has(x.by)) bad("Not allowed");
+        x.comments = x.comments || [];
+        if (x.comments.length >= 100) bad("This take has too many comments");
+        x.comments.push({ id: id8(), by: m.id, t, ts: Date.now(), ...(d.spoiler ? { spoiler: true } : {}) });
+        break;
+      }
+      case "takedelcomment": {
+        const m = me(), x = db.takes.find(k => k.id === d.id) || bad("Take not found");
+        const c = (x.comments || []).find(k => k.id === d.c) || bad("Comment not found");
+        if (c.by !== m.id && x.by !== m.id && !isAdmin()) bad("Not allowed");
+        x.comments = x.comments.filter(k => k !== c);
+        db.reports = db.reports.filter(r => !(r.tk && r.pid === x.id && r.cid === c.id));
+        break;
+      }
+      /* Report a take (no d.c) or a comment on a take (d.c = the comment id). Admins see it in the Reports list. */
+      case "takereport": {
+        const m = me(), x = db.takes.find(k => k.id === d.id) || bad("Take not found");
+        const cid = d.c ? clip(d.c, 20) : "";
+        const c = cid ? ((x.comments || []).find(k => k.id === cid) || bad("Comment not found")) : null;
+        const reason = REPORT_REASONS.includes(d.reason) ? d.reason : bad("Pick a reason");
+        const target = c || x;
+        if (target.by === m.id) bad("You cannot report your own " + (c ? "comment" : "take"));
+        const detail = reason === "Others" ? clip(d.detail, 200) : "";
+        if (reason === "Others" && !detail) bad("Tell us a little about what happened");
+        if (db.reports.some(r => r.tk && r.by === m.id && r.pid === x.id && (r.cid || "") === cid)) break;
+        db.reports.push({ id: id8(), kind: c ? "comment" : "post", tk: true, by: m.id, pid: x.id, cid, reason, detail, ts: Date.now() });
+        if (db.reports.length > 200) db.reports.shift();
         break;
       }
 
