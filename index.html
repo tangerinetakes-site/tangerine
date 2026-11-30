@@ -600,7 +600,7 @@ const feedSeed=Math.random().toString(36).slice(2),fh=id=>{let h=0;const q=id+fe
 function feedView(){const fl=(me()&&me().following)||[];
  const fpl=(db.features||[]).filter(f=>f.status==='published').map(f=>({...f,isFeat:true}));
  const list=db.posts.concat(fpl).filter(p=>filter==='All'||(filter==='Following'?fl.includes(p.by):p.type===filter)).sort((a,b)=>fh(a.id)-fh(b.id));
-  return backupTip()+newTip()+bannerBox()+timesBanner()+composeView()+pickBanner()+promptBox()+pollBox()+bingoBox()+evBox()+swapsBox()+`<div class="filters">${TYPES.concat(me()?['Following']:[]).map(t=>`<button class="chip" data-a="filter" data-t="${t}" aria-pressed="${t===filter}">${t}</button>`).join('')}</div>`+
+  return backupTip()+newTip()+bannerBox()+timesBanner()+composeView()+pickBanner()+promptBox()+pollBox()+bingoBox()+guessBox()+evBox()+swapsBox()+`<div class="filters">${TYPES.concat(me()?['Following']:[]).map(t=>`<button class="chip" data-a="filter" data-t="${t}" aria-pressed="${t===filter}">${t}</button>`).join('')}</div>`+
  (list.length?(feedPosts=list,feedShown='IntersectionObserver' in window?Math.min(feedWant,list.length):list.length,`<div id="feed-list">${list.slice(0,feedShown).map(p=>card(p)).join('')}</div>${feedShown<list.length?'<div id="more" style="height:1px"></div>':''}`):`<p class="empty">${filter==='Following'?'Nothing here yet. Follow a few people to fill this feed.<br><button class="link" data-a="searchview">Find people 🔍</button>':'No fruit on the tree yet. Be the first to post.'}</p>`)}
 
 const postMenu=p=>{const u=me();if(!u)return'';const own=u.id===p.by,adm=isAdmin();if(!own&&!adm&&p.draft)return'';
@@ -798,13 +798,14 @@ function watchBody(u,mine,l){
  (l.length?`<section class="panel">${l.map(x=>`<div class="cm" style="align-items:center;flex-wrap:wrap"><span style="flex:1 1 200px">${esc(x.type)} - ${esc(x.media)}</span>${mine?`<button class="btn ghost" data-a="donew" data-id="${x.id}">✓ Done, log it</button><button class="link" data-a="delw" data-id="${x.id}">Remove</button>`:''}</div>`).join('')}</section>`:'<p class="empty">Nothing ripening on the watchlist yet.</p>')}
 const listCard=l=>`<div class="panel"><button class="open" data-a="list" data-id="${l.id}" style="font-size:1.2rem">${esc(l.title)}</button><div class="meta">${userLink(user(l.by))}<span>${l.kind==='playlist'?'🎧 Playlist · ':''}${l.items.length} items</span><span>${ago(l.ts)}</span></div></div>`;
 const listTabs=cur=>{const t=(a,k,txt)=>`<button class="chip" role="tab" data-a="${a}" aria-pressed="${cur===k}" aria-selected="${cur===k}">${txt}</button>`;
- return `<div class="filters" role="tablist" aria-label="Things to share">${t('lists','lists','Lists 📋')}${t('playlists','playlist','Playlists 🎧')}${t('mywatch','watch','Watchlist 👀')}${joinOff('swaps')&&!isLead()?'':t('swaps','swaps','Recs Swap 🔄'+(joinOff('swaps')?' (off)':''))}</div>`};
-function listsView(k){const pl=k==='playlist',all=(db.lists||[]).filter(l=>pl?l.kind==='playlist':l.kind!=='playlist');return listTabs(pl?'playlist':'lists')+`<section class="panel"><h2>${pl?'Playlists':'Lists'}</h2><p class="hint">${pl?'Songs, episodes or games in the order you would play them, like "Rainy day songs".':'Shareable lists, like "Best comfort movies".'}</p>${me()?`<div class="actions"><button class="btn" data-a="newlist" data-k="${pl?'playlist':'list'}">Create a ${pl?'playlist':'list'}</button></div>`:'<button class="btn" data-a="join">Log in to create one</button>'}</section>`+(all.length?all.map(listCard).join(''):`<p class="empty">No ${pl?'playlists':'lists'} yet.</p>`)}
+ return `<div class="filters" role="tablist" aria-label="Things to share">${t('lists','lists','Lists 📋')}${joinOff('swaps')&&!isLead()?'':t('swaps','swaps','Recs Swap 🔄'+(joinOff('swaps')?' (off)':''))}${t('takes','takes','Hot takes 🔥')}${t('fresh','fresh','Fresh takes 🍋')}${t('meets','meets','Parties 🎉')}</div>`};
+function listsView(){const all=(db.lists||[]);return listTabs('lists')+`<section class="panel"><h2>Lists</h2><p class="hint">Shareable lists. Start from a template: Playlist 🎧, Watchlist 👀, Reading list 📚, Top 10 ⭐ or a blank list.</p>${me()?`<div class="actions"><button class="btn" data-a="newlist" data-k="list">Create a list</button></div>`:'<button class="btn" data-a="join">Log in to create one</button>'}</section>`+(all.length?all.map(listCard).join(''):`<p class="empty">No lists yet.</p>`)}
 const listComments=l=>{const m=me(),cs=l.comments||[];
  return `<section class="panel"><h2>Comments (${cs.length})</h2>${cs.length?cs.map(c=>`<div class="cm">${av(user(c.by),'sm')}<div style="flex:1"><div class="meta">${userLink(user(c.by))}<span>${ago(c.ts)}</span></div><div class="body">${lk(c.t)}</div>${m&&(c.by===m.id||l.by===m.id||isAdmin())?`<button class="link" data-a="ldelc" data-id="${l.id}" data-i="${c.i}">Delete</button>`:''}</div></div>`).join(''):'<p class="empty">No comments yet.</p>'}${m?`<div class="cform"><input id="lc-t" maxlength="300" placeholder="Comment as ${esc(m.name)}"><button class="btn" data-a="lsend" data-id="${l.id}">Comment</button></div>`:'<div class="actions"><button class="btn" data-a="join">Log in to comment</button></div>'}</section>`};
 function listView(l){if(!l)return listsView();const m=me(),own=m&&m.id===l.by;
  return `<button class="btn ghost" style="margin-bottom:14px" data-a="lists">All lists</button><section class="panel"><h2 style="font-size:1.5rem">${esc(l.title)}</h2><div class="meta">${userLink(user(l.by))}<span>${ago(l.ts)}${l.edited?' (edited)':''}</span></div><ol>${l.items.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><div class="actions"><button class="btn" data-a="sharelist" data-id="${l.id}">Share link</button>${own?`<button class="btn ghost" data-a="editlist" data-id="${l.id}">Edit</button>`:''}${own||isAdmin()?`<button class="btn danger" data-a="dellist" data-id="${l.id}">Delete</button>`:''}</div></section>${listComments(l)}`}
-function listForm(l){return `<section class="panel"><h2>${l?'Edit list':'Create a list'}</h2><label for="li-k">Type</label><select id="li-k"><option value="list"${(l?l.kind:view&&view.k)!=='playlist'?' selected':''}>List</option><option value="playlist"${(l?l.kind:view&&view.k)==='playlist'?' selected':''}>Playlist</option></select><label for="li-t">Title</label><input id="li-t" maxlength="80" placeholder="e.g. Best comfort movies" value="${l?esc(l.title):''}"><label for="li-i">Items (one per line, up to 30)</label><textarea id="li-i">${l?esc(l.items.join('\n')):''}</textarea><div class="actions"><button class="btn" data-a="savelist" data-id="${l?l.id:''}">Save list</button><button class="btn ghost" data-a="lists">Cancel</button></div></section>`}
+const LTPL=[['list','Blank list','','e.g. Best comfort movies','list'],['playlist','Playlist 🎧','Playlist: ','Songs, episodes or games in the order you would play them','playlist'],['watch','Watchlist 👀','Watchlist: ','Movies and shows to watch next','list'],['read','Reading list 📚','Reading list: ','Books to read next','list'],['top','Top 10 ⭐','Top 10: ','Your ten best, one per line','list']];
+function listForm(l){const pl=(l?l.kind:view&&view.k)==='playlist';return `<section class="panel"><h2>${l?'Edit list':'Create a list'}</h2>${l?'':`<label>Start from a template</label><div class="filters" id="li-tpl">${LTPL.map(x=>`<button type="button" class="chip" data-a="listtpl" data-t="${x[0]}" aria-pressed="${x[0]==='list'}">${x[1]}</button>`).join('')}</div>`}<input type="hidden" id="li-k" value="${pl?'playlist':'list'}"><label for="li-t">Title</label><input id="li-t" maxlength="80" placeholder="e.g. Best comfort movies" value="${l?esc(l.title):''}"><label for="li-i">Items (one per line, up to 30)</label><textarea id="li-i" placeholder="One per line">${l?esc(l.items.join('\n')):''}</textarea><div class="actions"><button class="btn" data-a="savelist" data-id="${l?l.id:''}">Save list</button><button class="btn ghost" data-a="lists">Cancel</button></div></section>`}
 const BLINES=(()=>{const l=[];for(let r=0;r<5;r++)l.push([0,1,2,3,4].map(c=>r*5+c));for(let c=0;c<5;c++)l.push([0,1,2,3,4].map(r=>r*5+c));l.push([0,6,12,18,24],[4,8,12,16,20]);return l})();
 const isFree=c=>/^\s*free\s*space\s*$/i.test(c);
 const bingoSet=(cells,marks)=>{const x=new Set(marks||[]);(cells||[]).forEach((c,i)=>{if(isFree(c))x.add(i)});return x};
@@ -895,6 +896,10 @@ function pathOf(v){
   case'welcome':return'/welcome';
   case'ask':return'/ask';
   case'swaps':return'/swaps';
+  case'takes':return'/takes';
+  case'fresh':return'/fresh';
+  case'guesses':return'/guess';
+  case'meets':return'/parties';
   case'forgot':return'/forgot';
   case'search':return'/search';
   case'inbox':return'/messages';
@@ -903,7 +908,7 @@ function pathOf(v){
   case'watch':{const u=hd(v.id);return u?'/watchlist/'+u:'/home'}
   case'diary':{const u=hd(v.id);return u?'/diary/'+u:'/home'}
   case'streaks':{const u=hd(v.id);return u?'/streaks/'+u:'/home'}
-  case'lists':return v.k==='playlist'?'/playlists':'/lists';
+  case'lists':return'/lists';
   case'list':return'/lists/'+v.id;
   case'listform':return v.id?'/lists/'+v.id+'/edit':'/lists/new';
   case'settings':return'/settings';
@@ -936,6 +941,10 @@ function routeNow(){
   case'welcome':return need({n:'welcome'});
   case'ask':return{n:'ask'};
   case'swaps':return{n:'swaps'};
+  case'takes':return{n:'takes'};
+  case'fresh':return{n:'fresh'};
+  case'guess':return{n:'guesses'};
+  case'meetups':case'parties':return{n:'meets'};
   case'media':return seg[1]?{n:'media',k:mKey(seg[1])}:{n:'feed'};
   case'events':return seg[1]?{n:'event',id:seg[1]}:{n:'feed'};
   case'wrapped':{const u=byH(seg[1]);return u?{n:'wrapped',id:u.id,y:+seg[2]||0}:{n:'feed'}}
@@ -1671,6 +1680,51 @@ function swapsView(){const L=db.swaps||[];
  <label for="sw-note">What did you love about it? (optional)</label><textarea id="sw-note" maxlength="300" style="min-height:70px" placeholder="The mood, the world, the characters..."></textarea><div class="actions"><button class="btn" data-a="swapnew">Ask for recommendations</button></div></section>`
  :`<section class="panel"><h2>Recommendation swaps 🔄</h2><p>Log in to ask for recommendations or share your own.</p><button class="btn" data-a="join">Sign up or log in</button></section>`;
  return listTabs('swaps')+ask+(L.length?L.slice(0,40).map(swapCard).join(''):'<p class="empty">No requests yet. Ask for the first one!</p>')}
+
+/* ---- Community tabs inside Lists: Hot takes, Guess the title, Meetups ---- */
+const PARTY_TYPES=['Watch party 🎬','Listening party 🎧','Read-along 📚','Game night 🎮','Other 🎉'];
+const loginBox=t=>`<section class="panel"><h2>${t}</h2><p>Log in to join in.</p><button class="btn" data-a="join">Sign up or log in</button></section>`;
+const typeOpts=()=>TYPES.slice(1).map(t=>`<option>${t}</option>`).join('');
+function takeCard(t){const u=user(t.by),m=me(),own=m&&m.id===t.by,tot=t.a+t.d,pa=tot?Math.round(t.a*100/tot):0;
+ const vb=(v,txt,on)=>`<button class="btn ghost" data-a="takevote" data-id="${t.id}" data-v="${v}" aria-pressed="${on}"${own?' disabled':''}${on?' style="border-color:var(--o);font-weight:700"':''}>${txt}</button>`;
+ return `<article class="panel"><p class="hint" style="margin:0">${esc(t.type)} · ${ago(t.ts)}</p><h3 style="margin:4px 0 8px;font-size:1.25rem">“${esc(t.t)}”</h3><div class="meta">${userLink(u)}</div>
+ <div class="actions" style="margin:8px 0">${vb('a','👍 Agree ('+t.a+')',t.mine===1)}${vb('d','👎 Disagree ('+t.d+')',t.mine===-1)}</div>
+ <div style="height:10px;border-radius:999px;background:var(--line);overflow:hidden" role="img" aria-label="${pa}% agree"><div style="width:${tot?pa:0}%;height:100%;background:var(--o)"></div></div><p class="hint" style="margin:4px 0 0">${tot?pa+'% agree · '+tot+' vote'+(tot===1?'':'s'):'No votes yet'}</p>
+ ${own||isAdmin()?`<div class="actions" style="margin:8px 0 0"><button class="btn ghost" data-a="takedel" data-id="${t.id}">Delete</button></div>`:''}</article>`}
+function takesView(kind){const fr=kind==='fresh',L=(db.takes||[]).filter(t=>(t.kind||'hot')===(fr?'fresh':'hot'));
+ const nm=fr?'Fresh takes 🍋':'Hot takes 🔥',one=fr?'fresh take':'hot take';
+ const f=me()?`<section class="panel"><h2>${nm}</h2><p class="hint" style="margin-top:0">${fr?'Unpopular takes. Share an opinion most people might not agree with (like “The book is better than the movie, every time”) and see who agrees.':'One short, spicy opinion (like “Dune is overrated”). Members tap Agree or Disagree.'}</p><div class="row"><div><label for="tk-type">Category</label><select id="tk-type">${typeOpts()}</select></div></div><label for="tk-t">Your ${one}</label><input id="tk-t" maxlength="200" placeholder="${fr?'e.g. Sequels are usually better':'e.g. Dune is overrated'}"><div class="actions"><button class="btn" data-a="takenew" data-k="${fr?'fresh':'hot'}">Post ${one}</button></div></section>`:loginBox(nm);
+ const gt=takeF==='All'?L:L.filter(x=>x.type===takeF);
+ const chips=`<div class="filters">${['All',...TYPES.slice(1)].map(t=>`<button class="chip" data-a="takef" data-t="${t}" aria-pressed="${t===takeF}">${t}</button>`).join('')}</div>`;
+ return listTabs(fr?'fresh':'takes')+f+chips+(gt.length?gt.map(takeCard).join(''):`<p class="empty">No ${one}s here yet. Post the first one!</p>`)}
+let takeF='All';
+const guessBox=()=>{const m=me(),L=(db.guesses||[]).filter(g=>g.status==='live'&&!g.closed&&!g.mySolved&&!(m&&g.by===m.id)),g=L[0];
+ return `<section class="panel"><h2>🎬 Guess the title</h2>${g?`<div style="margin:-14px -18px 0"></div>`:''}${g?guessCard(g).replace(/^<article class="panel">/,'<div>').replace(/<\/article>$/,'</div>'):'<p class="hint" style="margin:0 0 8px">No open puzzles right now. Post one!</p>'}<div class="actions"><button class="btn ghost" data-a="guesses">${L.length>1?'More puzzles ('+(L.length-1)+')':'All puzzles & post one'}</button></div></section>`};
+function guessCard(g){const u=user(g.by),m=me(),own=m&&m.id===g.by,left=g.left-g.tries,live=g.status==='live',can=m&&!own&&live&&!g.closed&&!g.mySolved&&left>0;
+ const form=can?`<div class="cform" style="gap:8px;margin-top:8px"><input id="gs-${g.id}" maxlength="80" placeholder="Your guess (${left} ${left===1?'try':'tries'} left)"><button class="btn" data-a="guessgo" data-id="${g.id}">Guess</button></div>`:'';
+ const status=g.mySolved?'<p style="margin:8px 0 0">✅ You got it!</p>':(m&&!own&&live&&!g.closed&&left<=0?'<p class="hint" style="margin:8px 0 0">No guesses left.</p>':'');
+ const ans=g.answer?`<p style="margin:8px 0 0">Answer: <b>${esc(g.answer)}</b></p>`:'';
+ const sv=g.solved.length?`<p class="hint" style="margin:6px 0 0">Solved by ${g.solved.slice(0,8).map(x=>esc(user(x.by).name)).join(', ')}${g.solved.length>8?' +'+(g.solved.length-8):''}</p>`:'';
+ return `<article class="panel"><p class="hint" style="margin:0">${esc(g.type)} · ${ago(g.ts)}${g.edited?' (edited)':''} · ${g.status==='draft'?'<b>Draft</b>':g.status==='archived'?'<b>Archived</b>':g.closed?'Closed':'Open'} · ${g.players} player${g.players===1?'':'s'}</p><h3 style="margin:4px 0 8px;font-size:1.25rem">${esc(g.clue)}</h3>${g.hint?`<p class="hint" style="margin:0">Hint: ${esc(g.hint)}</p>`:''}<div class="meta">${userLink(u)}</div>${form}${status}${ans}${sv}
+ ${own||isAdmin()?`<div class="actions" style="margin:8px 0 0"><button class="btn ghost" data-a="guessedit" data-id="${g.id}">Edit</button>${g.status==='live'?`<button class="btn ghost" data-a="guessclose" data-id="${g.id}">${g.closed?'Reopen':'Close & reveal'}</button><button class="btn ghost" data-a="guessst" data-id="${g.id}" data-to="archived">Archive</button><button class="btn ghost" data-a="guessst" data-id="${g.id}" data-to="draft">Back to draft</button>`:g.status==='draft'?`<button class="btn" data-a="guessst" data-id="${g.id}" data-to="live">Publish</button><button class="btn ghost" data-a="guessst" data-id="${g.id}" data-to="archived">Archive</button>`:`<button class="btn ghost" data-a="guessst" data-id="${g.id}" data-to="live">Restore</button>`}<button class="btn ghost" data-a="guessdel" data-id="${g.id}">Delete</button></div>`:''}</article>`}
+let guessF='All',partyF='All',guessEd='';
+function guessesView(){const L=db.guesses||[],ex=guessEd?L.find(x=>x.id===guessEd):null;
+ const f=me()?`<section class="panel"><h2>${ex?'Edit puzzle':'Guess the title 🎬'}</h2><p class="hint" style="margin-top:0">Post a short clue (emoji, a quote or a description). Members get 5 guesses. The answer stays hidden until someone solves it or you close it. Save as a draft to finish it later, and archive it when you are done.</p><div class="row"><div><label for="gn-type">Category</label><select id="gn-type">${TYPES.slice(1).map(t=>`<option${ex&&ex.type===t?' selected':''}>${t}</option>`).join('')}</select></div></div><label for="gn-clue">Clue</label><input id="gn-clue" maxlength="200" placeholder="e.g. 🦈🌊🚤 or “You’re gonna need a bigger boat”" value="${ex?esc(ex.clue):''}"><label for="gn-ans">Answer (only you can see it)</label><input id="gn-ans" maxlength="80" value="${ex?esc(ex.answer||''):''}"><label for="gn-hint">Hint (optional)</label><input id="gn-hint" maxlength="100" value="${ex?esc(ex.hint||''):''}"><div class="actions">${saveBtns('guesssave',ex,'Post puzzle')}${ex?'<button class="btn ghost" data-a="guesscancel">Cancel</button>':''}</div></section>`:loginBox('Guess the title 🎬');
+ const gl=guessF==='All'?L:L.filter(x=>x.type===guessF);
+ const chips=`<div class="filters">${['All',...TYPES.slice(1)].map(t=>`<button class="chip" data-a="guessf" data-t="${t}" aria-pressed="${t===guessF}">${t}</button>`).join('')}</div>`;
+ return `<button class="btn ghost" style="margin-bottom:14px" data-a="feed">Back to Home</button>`+f+chips+(gl.length?gl.map(guessCard).join(''):'<p class="empty">No puzzles here yet. Post the first clue!</p>')}
+const meetWhen=at=>{try{return new Date(at).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}catch(e){return''}};
+function meetCard(x){const u=user(x.by),m=me(),own=m&&m.id===x.by,going=m&&(x.going||[]).includes(m.id),past=x.at<Date.now()-36e5*3;
+ const cm=(x.comments||[]).map(c=>`<div class="cm"><div style="flex:1">${userLink(user(c.by))} <span class="hint">${ago(c.ts)}</span><div>${esc(c.t)}</div></div>${m&&(c.by===m.id||own||isAdmin())?`<button class="link" data-a="meetdelcomment" data-id="${x.id}" data-i="${c.i}">Delete</button>`:''}</div>`).join('');
+ const gl=(x.going||[]).slice(0,10).map(i=>esc(user(i).name)).join(', ');
+ return `<article class="panel"><p class="hint" style="margin:0">${esc(x.type)}${x.clubName?' · 🍊 '+esc(x.clubName):''} · ${past?'Past':'Upcoming'}</p><h3 style="margin:4px 0;font-size:1.25rem">${esc(x.title)}</h3><p style="margin:0"><b>🗓 ${meetWhen(x.at)}</b></p>${x.note?`<p style="margin:6px 0 0">${esc(x.note)}</p>`:''}<div class="meta">${userLink(u)}</div>
+ <div class="actions" style="margin:8px 0"><button class="btn${going?'':' ghost'}" data-a="meetjoin" data-id="${x.id}">${going?'✅ Going':'Join'} (${(x.going||[]).length})</button>${own||isAdmin()?`<button class="btn ghost" data-a="meetdel" data-id="${x.id}">Delete</button>`:''}</div>${gl?`<p class="hint" style="margin:0 0 8px">Going: ${gl}${(x.going||[]).length>10?'…':''}</p>`:''}
+ ${cm||'<p class="hint">No comments yet.</p>'}${m?`<div class="cform" style="gap:8px;margin-top:8px"><input id="mc-${x.id}" maxlength="200" placeholder="Add a comment"><button class="btn" data-a="meetcomment" data-id="${x.id}">Send</button></div>`:''}</article>`}
+function meetsView(){const L=(db.meets||[]).slice().sort((a,b)=>{const pa=a.at<Date.now()-108e5,pb=b.at<Date.now()-108e5;return pa!==pb?(pa?1:-1):(pa?b.at-a.at:a.at-b.at)});
+ const cl=(db.clubs||[]);
+ const f=me()?`<section class="panel"><h2>Parties 🎉</h2><p class="hint" style="margin-top:0">Plan a watch party, listening party, read-along or game night. Members join and chat in the comments.</p><label for="mt-t">What are we doing?</label><input id="mt-t" maxlength="80" placeholder="e.g. Watching Dune: Part Two, or Album listening: Midnights"><div class="row"><div><label for="mt-at">When</label><input id="mt-at" type="datetime-local"></div><div><label for="mt-type">Party type</label><select id="mt-type">${PARTY_TYPES.map(t=>`<option>${t}</option>`).join('')}</select></div></div>${cl.length?`<label for="mt-club">For a club (optional)</label><select id="mt-club"><option value="">Open to everyone</option>${cl.map(c=>`<option value="${c.id}">${esc(c.emoji)} ${esc(c.name)}</option>`).join('')}</select>`:''}<label for="mt-note">Details (optional)</label><textarea id="mt-note" maxlength="300" style="min-height:70px" placeholder="Where, which link, snacks..."></textarea><div class="actions"><button class="btn" data-a="meetnew">Post party</button></div></section>`:loginBox('Parties 🎉');
+ const pf=partyF==='All'?L:L.filter(x=>x.type===partyF);
+ return listTabs('meets')+f+`<div class="filters">${['All',...PARTY_TYPES].map(t=>`<button class="chip" data-a="partyf" data-t="${t}" aria-pressed="${t===partyF}">${t}</button>`).join('')}</div>`+(pf.length?pf.map(meetCard).join(''):'<p class="empty">No parties yet. Plan the first one!</p>')}
 function render(){
  let body;
  try{autoSave()}catch(e){}
@@ -1701,6 +1755,10 @@ function render(){
  else if(view.n==='welcome')body=welcomeView();
  else if(view.n==='ask')body=askView();
  else if(view.n==='swaps')body=swapsView();
+ else if(view.n==='takes')body=takesView('hot');
+ else if(view.n==='fresh')body=takesView('fresh');
+ else if(view.n==='guesses')body=guessesView();
+ else if(view.n==='meets')body=meetsView();
  else if(view.n==='idcard')body=idView();
  else if(view.n==='features')body=featuresView();
  else if(view.n==='feat')body=featView(view.id);
@@ -1884,6 +1942,7 @@ app.addEventListener('click',async e=>{
  else if(a==='playlists')go({n:'lists',k:'playlist'});
  else if(a==='mywatch'){if(!needUser())return;go({n:'watch',id:db.me})}
  else if(a==='list')go({n:'list',id});
+ else if(a==='listtpl'){const x=LTPL.find(k=>k[0]===b.dataset.t);if(x){app.querySelectorAll('#li-tpl .chip').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.t===x[0])));$('li-k').value=x[4];const ti=$('li-t');if(ti&&(!ti.value||LTPL.some(k=>k[2]&&k[2].trim()===ti.value.trim())))ti.value=x[2];if(ti)ti.placeholder=x[3];const it=$('li-i');if(it)it.placeholder=x[3]}}
  else if(a==='newlist'){if(!needUser())return;go({n:'listform',k:b.dataset.k})}
  else if(a==='editlist')go({n:'listform',id});
  else if(a==='savelist'){const title=g('li-t');if(!title){toast('Add a title first');return}
@@ -1943,6 +2002,28 @@ app.addEventListener('click',async e=>{
  else if(a==='legal'){legalEd='';go({n:'legal',k:b.dataset.k});window.scrollTo(0,0)}
  else if(a==='askgo'){go({n:'ask'});window.scrollTo(0,0)}
  else if(a==='swaps'){go({n:'swaps'});window.scrollTo(0,0)}
+ else if(a==='guessedit'){guessEd=id;render();window.scrollTo(0,0)}
+ else if(a==='guesscancel'){guessEd='';render()}
+ else if(a==='guessst'){const y=window.scrollY;if(await api('guessstatus',{id,to:b.dataset.to})){toast(b.dataset.to==='live'?'Puzzle is live':b.dataset.to==='archived'?'Puzzle archived':'Moved to draft');render();window.scrollTo(0,y)}}
+ else if(a==='guessf'){guessF=b.dataset.t;render()}
+ else if(a==='partyf'){partyF=b.dataset.t;render()}
+ else if(a==='takes'){go({n:'takes'});window.scrollTo(0,0)}
+ else if(a==='fresh'){go({n:'fresh'});window.scrollTo(0,0)}
+ else if(a==='takef'){takeF=b.dataset.t;render()}
+ else if(a==='guesses'){go({n:'guesses'});window.scrollTo(0,0)}
+ else if(a==='meets'){go({n:'meets'});window.scrollTo(0,0)}
+ else if(a==='takenew'){if(!needUser())return;const t=g('tk-t');if(!t){toast('Write your take first');return}if(await api('takenew',{t,type:g('tk-type'),kind:b.dataset.k})){toast(b.dataset.k==='fresh'?'Fresh take posted 🍋':'Hot take posted 🔥');render()}}
+ else if(a==='takevote'){if(!needUser())return;const y=window.scrollY;if(await api('takevote',{id,v:b.dataset.v})){render();window.scrollTo(0,y)}}
+ else if(a==='takedel'){if(!confirm('Delete this hot take?'))return;const y=window.scrollY;if(await api('takedel',{id})){render();window.scrollTo(0,y)}}
+ else if(a==='guesssave'){if(!needUser())return;const draft=b.dataset.draft==='1',clue=g('gn-clue');if(!clue){toast('Write a clue first');return}if(await api('guesssave',{id:guessEd||undefined,clue,answer:g('gn-ans'),hint:g('gn-hint'),type:g('gn-type'),draft})){toast(draft?'Draft saved':guessEd?'Puzzle updated':'Puzzle posted 🎬');guessEd='';render()}}
+ else if(a==='guessgo'){if(!needUser())return;const t=g('gs-'+id);if(!t){toast('Type your guess first');return}const y=window.scrollY;const j=await api('guessgo',{id,t});if(j){toast(j.guessOk?'Correct! 🎉':'Not quite, try again');render();window.scrollTo(0,y)}}
+ else if(a==='guessclose'){const y=window.scrollY;if(await api('guessclose',{id})){render();window.scrollTo(0,y)}}
+ else if(a==='guessdel'){if(!confirm('Delete this puzzle?'))return;const y=window.scrollY;if(await api('guessdel',{id})){render();window.scrollTo(0,y)}}
+ else if(a==='meetnew'){if(!needUser())return;const title=g('mt-t'),when=$('mt-at')&&$('mt-at').value;if(!title){toast('Say what you are doing first');return}if(!when){toast('Pick a date and time');return}if(await api('meetnew',{title,at:new Date(when).getTime(),type:g('mt-type'),club:$('mt-club')?$('mt-club').value:'',note:g('mt-note')})){toast('Party posted 🎉');render()}}
+ else if(a==='meetjoin'){if(!needUser())return;const y=window.scrollY;if(await api('meetjoin',{id})){render();window.scrollTo(0,y)}}
+ else if(a==='meetcomment'){if(!needUser())return;const t=g('mc-'+id);if(!t){toast('Write a comment first');return}const y=window.scrollY;if(await api('meetcomment',{id,t})){render();window.scrollTo(0,y)}}
+ else if(a==='meetdelcomment'){const y=window.scrollY;if(await api('meetdelcomment',{id,i:b.dataset.i})){render();window.scrollTo(0,y)}}
+ else if(a==='meetdel'){if(!confirm('Delete this party?'))return;const y=window.scrollY;if(await api('meetdel',{id})){render();window.scrollTo(0,y)}}
  else if(a==='asksend'){if(!needUser())return;const t=g('ask-q');if(!t){toast('Write your question first');return}if(await api('ask',{q:t})){toast('Sent! The team will see it.');render()}}
  else if(a==='askans'){const y=window.scrollY;if(await api('askanswer',{id,a:g('as-'+id)})){toast('Answer saved');render();window.scrollTo(0,y)}}
  else if(a==='askdel'){if(!confirm('Delete this question?'))return;const y=window.scrollY;if(await api('askdel',{id})){render();window.scrollTo(0,y)}}
