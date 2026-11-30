@@ -438,7 +438,7 @@ function bar(){const u=me();
   /* the page you are on gets a ring, like the profile chip */
   const on=n=>view&&view.n===n?' on" aria-current="page':'';
   const nav=`<button class="btn ghost${on('feed')}" data-a="feed">Home</button>`;
-  const lists=`<button class="btn ghost${on('lists')||on('swaps')}" data-a="lists">Lists 📋</button><button class="btn ghost${on('features')}" data-a="features">Feature Picks🧺</button><button class="btn ghost${on('search')}" data-a="searchview">Search 🔍</button>`;
+  const lists=`<button class="btn ghost${on('lists')}" data-a="lists">Lists 📋</button>${joinOff('swaps')&&!isLead()?'':`<button class="btn ghost${on('swaps')}" data-a="swaps">Recs Swap 🔄</button>`}<button class="btn ghost${on('features')}" data-a="features">Feature Picks🧺</button><button class="btn ghost${on('search')}" data-a="searchview">Search 🔍</button>`;
   return `<div class="bar">`+(u?`<button class="who${view&&view.n==='profile'&&view.id===u.id?' on" aria-current="page':''}" data-a="profile" data-id="${u.id}">${av(u)}${esc(u.handle)}</button>${nav}<button class="btn ghost${view&&view.n==='diary'&&view.id===u.id?' on" aria-current="page':''}" data-a="diary" data-id="${u.id}">Diary 📒</button>${lists}<button class="btn ghost${on('inbox')}" data-a="inbox" aria-label="Messages" title="Messages">✉️${unread()?` (${unread()})`:''}</button><button class="btn ghost${on('notes')}" data-a="notes" aria-label="Alerts" title="Alerts">🔔${unreadN()?` (${unreadN()})`:''}</button><button class="btn ghost${on('settings')}" data-a="settings" aria-label="Settings" title="Settings">⚙️</button><button class="btn ghost" data-a="logout">Log out</button>`
   :`<button class="btn" data-a="join">Sign up or log in</button>${nav}${lists}`)+`</div>`}
 
@@ -790,19 +790,21 @@ function diaryView(u){const mine=me()&&me().id===u.id,sl=mine?getStreaks().flatM
  (l.length?`<section class="panel dlist">${l.map(p=>p.local?`<div class="cm" style="align-items:center;flex-wrap:wrap"><span style="flex:1 1 240px"><b>${esc(p.type)} - ${esc(p.media)}</b> - <span class="rate">${stars(p.rating)}</span> <span class="tag">🔥 streak</span>${p.text?`<br><span class="hint">${esc(p.text)}</span>`:''}</span><span class="hint" style="margin:0">${new Date(p.ts).toLocaleDateString()}</span></div>`:`<div class="cm" style="align-items:center;flex-wrap:wrap"><button class="link" data-a="open" data-id="${p.id}" style="flex:1 1 240px;text-align:left">${esc(p.type)} - ${esc(p.media)} - <span class="rate">${stars(p.rating)}</span></button><span class="hint" style="margin:0">${new Date(p.ts).toLocaleDateString()}</span></div>`).join('')}</section>`:'<p class="empty">Nothing peeled yet. Share your take to start your diary.</p>')}
 const forgotView=()=>`<section class="panel"><h2>Forgot password</h2><p class="hint">Enter your username or the email you signed up with. We will email you a reset link.</p><label for="fg-w">Username or email</label><input id="fg-w" autocapitalize="none"><div class="actions"><button class="btn" data-a="sendforgot">Email me a link</button><button class="btn ghost" data-a="join">Back</button></div></section>`;
 const resetView=()=>`<section class="panel"><h2>Choose a new password</h2><label for="rs-p">New password</label><input id="rs-p" type="password" autocomplete="new-password" placeholder="At least 6 characters"><div class="actions"><button class="btn" data-a="doreset">Save and log in</button></div></section>`;
-function watchView(u){const mine=me()&&me().id===u.id,l=u.watch||[];
+function watchView(u){const mine=me()&&me().id===u.id,l=u.watch||[];if(mine)return listTabs('watch')+watchBody(u,mine,l);return watchBody(u,mine,l)}
+function watchBody(u,mine,l){
  return `<div class="actions" style="margin:0 0 14px"><button class="btn ghost" data-a="profile" data-id="${u.id}">Back to profile</button><button class="btn ghost" data-a="diary" data-id="${u.id}">📔 Diary</button>${mine?`<button class="btn ghost" data-a="streaks" data-id="${u.id}">🔥 Streaks</button>`:''}</div>
  <section class="panel"><h2>${mine?'My watchlist':esc(u.name)+"'s watchlist"}</h2><p class="hint">Want to watch, read or play.</p>
  ${mine?`<div class="row"><div><label for="w-type">Category</label><select id="w-type">${TYPES.slice(1).map(t=>`<option>${t}</option>`).join('')}</select></div><div><label for="w-media">Title</label><input id="w-media" maxlength="80"></div></div><div class="actions"><button class="btn" data-a="addw">Add to watchlist</button></div>`:''}</section>`+
  (l.length?`<section class="panel">${l.map(x=>`<div class="cm" style="align-items:center;flex-wrap:wrap"><span style="flex:1 1 200px">${esc(x.type)} - ${esc(x.media)}</span>${mine?`<button class="btn ghost" data-a="donew" data-id="${x.id}">✓ Done, log it</button><button class="link" data-a="delw" data-id="${x.id}">Remove</button>`:''}</div>`).join('')}</section>`:'<p class="empty">Nothing ripening on the watchlist yet.</p>')}
-const listCard=l=>`<div class="panel"><button class="open" data-a="list" data-id="${l.id}" style="font-size:1.2rem">${esc(l.title)}</button><div class="meta">${userLink(user(l.by))}<span>${l.items.length} items</span><span>${ago(l.ts)}</span></div></div>`;
-const listTabs=cur=>joinOff('swaps')&&!isLead()?'':`<div class="filters" role="tablist" aria-label="Lists and Recs Swap"><button class="chip" role="tab" data-a="lists" aria-pressed="${cur==='lists'}" aria-selected="${cur==='lists'}">Lists 📋</button><button class="chip" role="tab" data-a="swaps" aria-pressed="${cur==='swaps'}" aria-selected="${cur==='swaps'}">Recs Swap 🔄${joinOff('swaps')?' (off)':''}</button></div>`;
-function listsView(){return listTabs('lists')+`<section class="panel"><h2>Lists</h2><p class="hint">Shareable lists, like "Best comfort movies".</p>${me()?`<div class="actions"><button class="btn" data-a="newlist">Create a list</button></div>`:'<button class="btn" data-a="join">Log in to create a list</button>'}</section>`+((db.lists||[]).length?db.lists.map(listCard).join(''):'<p class="empty">No lists yet.</p>')}
+const listCard=l=>`<div class="panel"><button class="open" data-a="list" data-id="${l.id}" style="font-size:1.2rem">${esc(l.title)}</button><div class="meta">${userLink(user(l.by))}<span>${l.kind==='playlist'?'🎧 Playlist · ':''}${l.items.length} items</span><span>${ago(l.ts)}</span></div></div>`;
+const listTabs=cur=>{const t=(a,k,txt)=>`<button class="chip" role="tab" data-a="${a}" aria-pressed="${cur===k}" aria-selected="${cur===k}">${txt}</button>`;
+ return `<div class="filters" role="tablist" aria-label="Things to share">${t('lists','lists','Lists 📋')}${t('playlists','playlist','Playlists 🎧')}${t('mywatch','watch','Watchlist 👀')}${joinOff('swaps')&&!isLead()?'':t('swaps','swaps','Recs Swap 🔄'+(joinOff('swaps')?' (off)':''))}</div>`};
+function listsView(k){const pl=k==='playlist',all=(db.lists||[]).filter(l=>pl?l.kind==='playlist':l.kind!=='playlist');return listTabs(pl?'playlist':'lists')+`<section class="panel"><h2>${pl?'Playlists':'Lists'}</h2><p class="hint">${pl?'Songs, episodes or games in the order you would play them, like "Rainy day songs".':'Shareable lists, like "Best comfort movies".'}</p>${me()?`<div class="actions"><button class="btn" data-a="newlist" data-k="${pl?'playlist':'list'}">Create a ${pl?'playlist':'list'}</button></div>`:'<button class="btn" data-a="join">Log in to create one</button>'}</section>`+(all.length?all.map(listCard).join(''):`<p class="empty">No ${pl?'playlists':'lists'} yet.</p>`)}
 const listComments=l=>{const m=me(),cs=l.comments||[];
  return `<section class="panel"><h2>Comments (${cs.length})</h2>${cs.length?cs.map(c=>`<div class="cm">${av(user(c.by),'sm')}<div style="flex:1"><div class="meta">${userLink(user(c.by))}<span>${ago(c.ts)}</span></div><div class="body">${lk(c.t)}</div>${m&&(c.by===m.id||l.by===m.id||isAdmin())?`<button class="link" data-a="ldelc" data-id="${l.id}" data-i="${c.i}">Delete</button>`:''}</div></div>`).join(''):'<p class="empty">No comments yet.</p>'}${m?`<div class="cform"><input id="lc-t" maxlength="300" placeholder="Comment as ${esc(m.name)}"><button class="btn" data-a="lsend" data-id="${l.id}">Comment</button></div>`:'<div class="actions"><button class="btn" data-a="join">Log in to comment</button></div>'}</section>`};
 function listView(l){if(!l)return listsView();const m=me(),own=m&&m.id===l.by;
  return `<button class="btn ghost" style="margin-bottom:14px" data-a="lists">All lists</button><section class="panel"><h2 style="font-size:1.5rem">${esc(l.title)}</h2><div class="meta">${userLink(user(l.by))}<span>${ago(l.ts)}${l.edited?' (edited)':''}</span></div><ol>${l.items.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><div class="actions"><button class="btn" data-a="sharelist" data-id="${l.id}">Share link</button>${own?`<button class="btn ghost" data-a="editlist" data-id="${l.id}">Edit</button>`:''}${own||isAdmin()?`<button class="btn danger" data-a="dellist" data-id="${l.id}">Delete</button>`:''}</div></section>${listComments(l)}`}
-function listForm(l){return `<section class="panel"><h2>${l?'Edit list':'Create a list'}</h2><label for="li-t">Title</label><input id="li-t" maxlength="80" placeholder="e.g. Best comfort movies" value="${l?esc(l.title):''}"><label for="li-i">Items (one per line, up to 30)</label><textarea id="li-i">${l?esc(l.items.join('\n')):''}</textarea><div class="actions"><button class="btn" data-a="savelist" data-id="${l?l.id:''}">Save list</button><button class="btn ghost" data-a="lists">Cancel</button></div></section>`}
+function listForm(l){return `<section class="panel"><h2>${l?'Edit list':'Create a list'}</h2><label for="li-k">Type</label><select id="li-k"><option value="list"${(l?l.kind:view&&view.k)!=='playlist'?' selected':''}>List</option><option value="playlist"${(l?l.kind:view&&view.k)==='playlist'?' selected':''}>Playlist</option></select><label for="li-t">Title</label><input id="li-t" maxlength="80" placeholder="e.g. Best comfort movies" value="${l?esc(l.title):''}"><label for="li-i">Items (one per line, up to 30)</label><textarea id="li-i">${l?esc(l.items.join('\n')):''}</textarea><div class="actions"><button class="btn" data-a="savelist" data-id="${l?l.id:''}">Save list</button><button class="btn ghost" data-a="lists">Cancel</button></div></section>`}
 const BLINES=(()=>{const l=[];for(let r=0;r<5;r++)l.push([0,1,2,3,4].map(c=>r*5+c));for(let c=0;c<5;c++)l.push([0,1,2,3,4].map(r=>r*5+c));l.push([0,6,12,18,24],[4,8,12,16,20]);return l})();
 const isFree=c=>/^\s*free\s*space\s*$/i.test(c);
 const bingoSet=(cells,marks)=>{const x=new Set(marks||[]);(cells||[]).forEach((c,i)=>{if(isFree(c))x.add(i)});return x};
@@ -901,7 +903,7 @@ function pathOf(v){
   case'watch':{const u=hd(v.id);return u?'/watchlist/'+u:'/home'}
   case'diary':{const u=hd(v.id);return u?'/diary/'+u:'/home'}
   case'streaks':{const u=hd(v.id);return u?'/streaks/'+u:'/home'}
-  case'lists':return'/lists';
+  case'lists':return v.k==='playlist'?'/playlists':'/lists';
   case'list':return'/lists/'+v.id;
   case'listform':return v.id?'/lists/'+v.id+'/edit':'/lists/new';
   case'settings':return'/settings';
@@ -945,6 +947,7 @@ function routeNow(){
   case'diary':{const u=byH(seg[1]);return u?need({n:'diary',id:u.id}):{n:'feed'}}
   case'streaks':{const u=byH(seg[1]);return u?need({n:'streaks',id:u.id}):{n:'feed'}}
   case'lists':return seg[1]&&seg[1]!=='new'?{n:'list',id:seg[1]}:{n:'lists'};
+  case'playlists':return{n:'lists',k:'playlist'};
   case'settings':return need({n:'settings'});
   case'groups':case'clubs':return seg[1]?need({n:'club',id:seg[1]}):{n:'feed'};
   case'prompts':return seg[1]?{n:'prompt',id:seg[1]}:{n:'feed'};
@@ -1677,7 +1680,7 @@ function render(){
  else if(view.n==='inbox')body=inboxView();
  else if(view.n==='notes')body=notesView();
  else if(view.n==='watch')body=watchView(user(view.id));
- else if(view.n==='lists')body=listsView();
+ else if(view.n==='lists')body=listsView(view.k);
  else if(view.n==='list')body=listView((db.lists||[]).find(x=>x.id===view.id));
  else if(view.n==='listform')body=listForm((db.lists||[]).find(x=>x.id===view.id));
  else if(view.n==='forgot')body=forgotView();
@@ -1878,11 +1881,13 @@ app.addEventListener('click',async e=>{
   if(putStreaks(l)){slog=null;sRating=0;render();toast('Logged! Keep it going 🔥')}}
  else if(a==='delstreak'){if(!confirm('Delete this streak?'))return;if(putStreaks(getStreaks().filter(x=>x.id!==id)))render()}
  else if(a==='lists')go({n:'lists'});
+ else if(a==='playlists')go({n:'lists',k:'playlist'});
+ else if(a==='mywatch'){if(!needUser())return;go({n:'watch',id:db.me})}
  else if(a==='list')go({n:'list',id});
- else if(a==='newlist'){if(!needUser())return;go({n:'listform'})}
+ else if(a==='newlist'){if(!needUser())return;go({n:'listform',k:b.dataset.k})}
  else if(a==='editlist')go({n:'listform',id});
  else if(a==='savelist'){const title=g('li-t');if(!title){toast('Add a title first');return}
-  if(await api('savelist',{id:id||undefined,title,items:$('li-i').value.split('\n')})){go({n:'list',id:id||db.lists[0].id})}}
+  if(await api('savelist',{id:id||undefined,title,kind:$('li-k')?$('li-k').value:undefined,items:$('li-i').value.split('\n')})){go({n:'list',id:id||db.lists[0].id})}}
  else if(a==='dellist'){if(!confirm('Delete this list?'))return;if(await api('dellist',{id}))go({n:'lists'})}
  else if(a==='lsend'){if(!needUser())return;const t=g('lc-t');if(!t){toast('Write a comment first');return}if(await api('lcomment',{id,t})){render();toast('Comment posted')}}
  else if(a==='ldelc'){if(await api('ldelcomment',{id,i:+b.dataset.i})){render();toast('Comment deleted')}}
