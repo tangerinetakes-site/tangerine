@@ -181,10 +181,12 @@ const canReviewPitch = (db, id) => !!id && (isAdminU(db, U(db, id)) || tRolesOf(
 /* Team members (reviewers, Editorial, Times staff, team badge holders) do not pitch or submit. They review.
    Everyone else (non-team members) can pitch or submit only while the lead admin has that box turned on. */
 const isTeam = (db, id) => !!id && (canReviewPitch(db, id) || rolesOf(db, id).length > 0 || tRolesOf(db, id).length > 0 || !!db.crew[id]);
-const canPitch = (db, id) => !!id && !isTeam(db, id) && !!db.pitchOpen;
+/* The lead admin (the ADMIN_HANDLE set in Vercel) can always pitch and submit, even when the boxes are off. */
+const isLeadU = (db, id) => !!id && !!U(db, id) && isAdminHandle(U(db, id).handle);
+const canPitch = (db, id) => !!id && (isLeadU(db, id) || (!isTeam(db, id) && !!db.pitchOpen));
 /* Submission box: same rules as pitches, with its own on/off switch. Reviewers always see the box. */
 const canReviewSub = canReviewPitch;
-const canSubmit = (db, id) => !!id && !isTeam(db, id) && !!db.subOpen;
+const canSubmit = (db, id) => !!id && (isLeadU(db, id) || (!isTeam(db, id) && !!db.subOpen));
 
 function cleanTop(t) {
   const o = {};
