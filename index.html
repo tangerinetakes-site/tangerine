@@ -385,8 +385,8 @@ html[data-size="xl"] #tg{zoom:1.25}
 .crop-box input[type=range]{width:100%;margin:4px 0 10px}
 
 @media(max-width:520px){#tg .bar .barrow .who{font-size:.9rem;gap:6px;padding:4px 12px 4px 4px}#tg .bar .barrow .who .av{width:28px;height:28px;font-size:15px}}
-#tg .tt-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 8px}
-#tg .tt-tile{display:flex;flex-direction:column;gap:2px;text-align:left;background:var(--os);border:2px solid var(--o);border-radius:10px;padding:12px 14px;cursor:pointer;color:var(--od);font:inherit;box-shadow:3px 3px 0 var(--o)}
+#tg .tt-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 8px}
+#tg .tt-tile{display:flex;flex-direction:column;gap:2px;text-align:left;background:var(--bg,#fff);border:2px solid var(--o);border-radius:10px;padding:12px 14px;cursor:pointer;color:var(--od);font:inherit;box-shadow:3px 3px 0 var(--o)}
 #tg .tt-tile b{font-size:1rem;font-weight:800}#tg .tt-tile span{font-size:.82rem;font-weight:500;opacity:.85}
 #tg .tt-tile:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--o)}
 #tg .tt-tw{margin:0 0 22px}#tg .tt-tog{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px}
@@ -1217,6 +1217,7 @@ const PT_SEC=TT_SEC.filter(x=>x[0]!=='magazine');
 const ptStatus=p=>p.status==='returned'?'<span class="badge">↩ Sent back</span>':'<span class="badge">⏳ Waiting</span>';
 function ptForm(){const w=timesPitch;
  return `<section class="panel"><h2>${w.id?'Edit pitch':'Pitch my idea'}</h2><p class="hint">Tell the Times team what you want to write. Publishers and editors will read it.</p>
+ ${db.me?'':`<label for="pt-name">Your name</label><input id="pt-name" maxlength="60" value="${esc(w.name||'')}"><label for="pt-email">Email (optional, so we can reply)</label><input id="pt-email" type="email" maxlength="120" value="${esc(w.email||'')}">`}
  <label for="pt-sec">Section</label><select id="pt-sec">${PT_SEC.map(x=>`<option value="${x[0]}"${x[0]===w.sec?' selected':''}>${x[1]}</option>`).join('')}</select>
  <label for="pt-kind">Type</label><select id="pt-kind">${TT_KINDS.map(k=>`<option${k===(w.kind||'Article')?' selected':''}>${k}</option>`).join('')}</select>
  <label for="pt-title">Working headline</label><input id="pt-title" maxlength="140" value="${esc(w.title||'')}">
@@ -1231,19 +1232,19 @@ function subForm(){const w=timesSub,u=me();
  <label for="sb-refs">References (optional)</label>${fmtBar('sb-refs')}<textarea id="sb-refs" data-lk maxlength="3000" style="min-height:110px" placeholder="One source per line.">${esc(w.refs||'')}</textarea>
  <div class="actions"><button class="btn" data-a="subsave">${w.id?'Save and send again':'Submit'}</button><button class="btn ghost" data-a="subcancel">Cancel</button></div></section>`}
 function subBox(){const L=db.subs||[],rv=!!db.canReviewSub;
- const open=`<section class="panel"><h2>Who can submit</h2><p class="hint">Only Tangerine Takes team members can send a submission. It is always open for them.</p></section>`;
+ const open=`<section class="panel"><h2>Who can submit</h2><p class="hint">${db.subOpen?'Open: members who are not on the team can send a submission (they must log in). Team members review submissions here.':'Closed: nobody can send a submission right now. Team members can still read them.'}</p>${rv?`<div class="actions"><button class="btn ghost" data-a="subopen">${db.subOpen?'Close it':'Open it for everyone'}</button></div>`:''}</section>`;
  const row=p=>{const u=db.profiles.find(x=>x.id===p.by);
   return `<div class="panel" style="margin-bottom:12px"><span class="hint">${ttMeta(p)} · ${ttDate(p.ts)} · written by ${u?'@'+esc(u.handle):'former member'} ${ptStatus(p)}</span><h3 style="margin:6px 0">${esc(p.title)}</h3><div class="body" style="white-space:pre-line">${lkx(p.text)}</div>${p.refs?`<p class="hint"><b>References:</b> ${esc(p.refs)}</p>`:''}${p.note?`<p class="hint"><b>Editor's note:</b> ${esc(p.note)}</p>`:''}
   ${rv?`<label for="sbn-${p.id}">Note to the writer (when sending back)</label><input id="sbn-${p.id}" maxlength="500" value="${esc(p.note||'')}">`:''}
-  <div class="actions">${rv||p.by===db.me?`<button class="btn ghost" data-a="subedit" data-id="${p.id}">Edit</button>`:''}${rv?`<button class="btn ghost" data-a="subback" data-id="${p.id}">Send back</button>`:''}<button class="btn ghost" data-a="subdel" data-id="${p.id}">Delete</button></div></div>`};
- return `<section class="panel"><h2>${rv?'Submissions':'My submissions'}</h2><div class="actions">${db.canSubmit?`<button class="btn" data-a="subnew">Submission box</button>`:''}<button class="btn ghost" data-a="subclose">Back</button></div></section>${rv||db.owner?open:''}${L.length?L.map(row).join(''):`<p class="hint">${rv?'No submissions yet.':'You have not sent any submissions yet.'}</p>`}`}
+  <div class="actions">${p.by===db.me&&db.canSubmit?`<button class="btn ghost" data-a="subedit" data-id="${p.id}">Edit</button>`:''}${rv?`<button class="btn ghost" data-a="subback" data-id="${p.id}">Send back</button>`:''}<button class="btn ghost" data-a="subdel" data-id="${p.id}">Delete</button></div></div>`};
+ return `<section class="panel"><h2>${rv?'Submissions':'My submissions'}</h2><div class="actions">${db.canSubmit?`<button class="btn" data-a="subnew">Submission box</button>`:''}<button class="btn ghost" data-a="subclose">Back</button></div></section>${rv?open:''}${L.length?L.map(row).join(''):`<p class="hint">${rv?'No submissions yet.':'You have not sent any submissions yet.'}</p>`}`}
 function ptBox(){const L=db.pitches||[],rv=!!db.canReviewPitch;
- const open=`<section class="panel"><h2>Who can pitch</h2><p class="hint">${db.pitchOpen?'Open: every member can send a pitch. Tangerine Takes team members can always pitch.':'Closed: only Times writers, Editorial and Tangerine Takes team members can send a pitch.'}</p>${db.owner?`<div class="actions"><button class="btn ghost" data-a="ptopen">${db.pitchOpen?'Close it (team only)':'Open it for everyone'}</button></div>`:''}</section>`;
+ const open=`<section class="panel"><h2>Who can pitch</h2><p class="hint">${db.pitchOpen?'Open: anyone who is not on the team can send a pitch, even without an account. Team members review pitches here.':'Closed: nobody can send a pitch right now. Team members can still read them.'}</p>${rv?`<div class="actions"><button class="btn ghost" data-a="ptopen">${db.pitchOpen?'Close it':'Open it for members'}</button></div>`:''}</section>`;
  const row=p=>{const u=db.profiles.find(x=>x.id===p.by);
-  return `<div class="panel" style="margin-bottom:12px"><span class="hint">${ttMeta(p)} · ${ttDate(p.ts)} · ${u?'@'+esc(u.handle):'former member'} ${ptStatus(p)}</span><h3 style="margin:6px 0">${esc(p.title)}</h3><div class="body" style="white-space:pre-line">${esc(p.text)}</div>${p.note?`<p class="hint"><b>Editor's note:</b> ${esc(p.note)}</p>`:''}
+  return `<div class="panel" style="margin-bottom:12px"><span class="hint">${ttMeta(p)} · ${ttDate(p.ts)} · ${u?'@'+esc(u.handle):p.name?esc(p.name)+(p.email?' · '+esc(p.email):'')+' (visitor)':'former member'} ${ptStatus(p)}</span><h3 style="margin:6px 0">${esc(p.title)}</h3><div class="body" style="white-space:pre-line">${esc(p.text)}</div>${p.note?`<p class="hint"><b>Editor's note:</b> ${esc(p.note)}</p>`:''}
   ${rv?`<label for="ptn-${p.id}">Note to the writer (when sending back)</label><input id="ptn-${p.id}" maxlength="500" value="${esc(p.note||'')}">`:''}
-  <div class="actions">${rv||p.by===db.me?`<button class="btn ghost" data-a="ptedit" data-id="${p.id}">Edit</button>`:''}${rv?`<button class="btn ghost" data-a="ptback" data-id="${p.id}">Send back</button>`:''}<button class="btn ghost" data-a="ptdel" data-id="${p.id}">Delete</button></div></div>`};
- return `<section class="panel"><h2>${rv?'Pitch box':'My pitches'}</h2><div class="actions">${db.canPitch?`<button class="btn" data-a="ptnew">Pitch my idea</button>`:''}<button class="btn ghost" data-a="ptclose">Back</button></div></section>${rv||db.owner?open:''}${L.length?L.map(row).join(''):`<p class="hint">${rv?'No pitches yet.':'You have not sent any pitches yet.'}</p>`}`}
+  <div class="actions">${p.by===db.me&&db.canPitch?`<button class="btn ghost" data-a="ptedit" data-id="${p.id}">Edit</button>`:''}${rv?`<button class="btn ghost" data-a="ptback" data-id="${p.id}">Send back</button>`:''}<button class="btn ghost" data-a="ptdel" data-id="${p.id}">Delete</button></div></div>`};
+ return `<section class="panel"><h2>${rv?'Pitch box':'My pitches'}</h2><div class="actions">${db.canPitch?`<button class="btn" data-a="ptnew">Pitch my idea</button>`:''}<button class="btn ghost" data-a="ptclose">Back</button></div></section>${rv?open:''}${L.length?L.map(row).join(''):`<p class="hint">${rv?'No pitches yet.':'You have not sent any pitches yet.'}</p>`}`}
 function ttForm(){const w=timesWrite,wr=tRole('writer'),ar=tRole('artist'),pb=[...new Set([...tRole('publication'),...tRole('publisher')])],op=tRole('operations');
  const opt=(l,sel,none)=>`<option value="">${none}</option>`+l.map(u=>`<option value="${u.id}"${u.id===sel?' selected':''}>@${esc(u.handle)} · ${esc(u.name)}</option>`).join('');
  return `<section class="panel"><h2>${w.draft?'Edit draft':w.id?'Edit piece':'New piece for the Times'}</h2>
@@ -1501,8 +1502,8 @@ function timesView(){
  if(view.cw&&!pst){const dx0=ttDir*28;ttDir=0;return mast+`<div class="tt-slide" style="--dx:${dx0}px">${ttWork(view.cw)}</div>`}
  const join=ttJoin(T),editBtn=adm?`<div class="actions"><button class="btn ghost" data-a="edittimes">Edit this page</button>${joinBtn('times')}</div>`:'',writeBtn=can&&!pst&&s!=='about'?`<div class="actions" style="margin:0 0 22px"><button class="btn" data-a="ttwrite">Write a piece</button></div>`:'';
  let body;
- const tile=(a,t,x)=>`<button class="tt-tile" data-a="${a}"><b>${t}</b><span>${x}</span></button>`,pOn=!!db.pitchOpen,rvP=db.canReviewPitch,rvS=db.canReviewSub;
- const pitchBtns=!pst&&(s==='latest'||s==='magazine'||s==='about')&&(db.canPitch||rvP||db.canSubmit||rvS)?`<div class="tt-tw"><div class="tt-tiles">${db.canPitch?tile('ptnew','Pitch my idea','Tell us what you want to write'):''}${db.canPitch||rvP?tile('ptopenbox',rvP?'Pitch box'+((db.pitches||[]).length?' ('+db.pitches.length+')':''):'My pitches',rvP?'Check pitches':'See what you sent'):''}${db.canSubmit?tile('subnew','Submission box','Send us a finished piece'):''}${db.canSubmit||rvS?tile('subopenbox',rvS?'Submissions'+((db.subs||[]).length?' ('+db.subs.length+')':''):'My submissions',rvS?'Check submissions':'See what you sent'):''}</div>${db.owner?`<div class="tt-tog"><button class="link" data-a="ptopen">Pitches: ${pOn?'ON · turn off':'OFF · turn on'}</button></div>`:''}</div>`:'';
+ const tile=(a,t,x)=>`<button class="tt-tile" data-a="${a}"><b>${t}</b><span>${x}</span></button>`,pOn=!!db.pitchOpen,sOn=!!db.subOpen,rvP=db.canReviewPitch,rvS=db.canReviewSub,guest=!db.me;
+ const pitchBtns=!pst&&(s==='latest'||s==='magazine'||s==='about')&&(db.canPitch||rvP||db.canSubmit||rvS||(guest&&sOn))?`<div class="tt-tw"><div class="tt-tiles">${db.canPitch?tile('ptnew','Pitch my idea','Tell us what you want to write'):''}${!guest&&(db.canPitch||rvP)?tile('ptopenbox',rvP?'Pitch box'+((db.pitches||[]).length?' ('+db.pitches.length+')':''):'My pitches',rvP?'Check pitches':'See what you sent'):''}${db.canSubmit?tile('subnew','Submission box','Send us a finished piece'):''}${guest&&sOn?tile('join','Submission box','Log in to submit'):''}${db.canSubmit||rvS?tile('subopenbox',rvS?'Submissions'+((db.subs||[]).length?' ('+db.subs.length+')':''):'My submissions',rvS?'Check submissions':'See what you sent'):''}</div>${rvP?`<div class="tt-tog"><button class="link" data-a="ptopen">Pitches: ${pOn?'ON · turn off':'OFF · turn on'}</button><button class="link" data-a="subopen">Submissions: ${sOn?'ON · turn off':'OFF · turn on'}</button></div>`:''}</div>`:'';
  if(s==='magazine'&&fbFind())body=fbOpen(fbFind())+join;
  else if(pst)body=ttArticle(pst)+join;
  else if(s==='about')body=pitchBtns+`<section class="tt-soon"><h2>About the Times</h2>${timesParas(T.about)}</section>${ttTeams(T,adm,false)}${join}${editBtn}`;
@@ -1873,6 +1874,7 @@ app.addEventListener('click',async e=>{
  else if(a==='crewrm'){if(await api('setcrew',{id,team:''})){toast('Badge removed');render()}}
  else if(a==='tsadd'){const r=b.dataset.r,v=$('ts-'+r)&&$('ts-'+r).value;if(v&&await api('settstaff',{id:v,role:r,on:true})){toast('Added');render()}}
  else if(a==='tsrm'){if(await api('settstaff',{id,role:b.dataset.r,on:false})){toast('Removed');render()}}
+ else if(a==='subopen'){if(await api('setsubopen',{on:!db.subOpen})){toast(db.subOpen?'Open for members':'Closed');render()}}
  else if(a==='subnew'){if(!db.canSubmit)return;timesEdit=false;timesWrite=null;timesBox=false;timesPitch=null;timesSubBox=false;timesSub={id:'',sec:TT_SEC.some(x=>x[0]===view.s&&x[0]!=='magazine')?view.s:'movies',kind:'Article',title:'',text:'',refs:''};render();window.scrollTo(0,0)}
  else if(a==='subopenbox'){timesSub=null;timesPitch=null;timesBox=false;timesWrite=null;timesEdit=false;timesSubBox=true;render();window.scrollTo(0,0)}
  else if(a==='subclose'){timesSubBox=false;timesSub=null;render()}
@@ -1886,7 +1888,7 @@ app.addEventListener('click',async e=>{
  else if(a==='ptclose'){timesBox=false;timesPitch=null;render()}
  else if(a==='ptcancel'){timesPitch=null;render()}
  else if(a==='ptedit'){const q=(db.pitches||[]).find(x=>x.id===id);if(!q)return;timesBox=false;timesPitch={id:q.id,sec:q.sec,kind:q.kind||'Article',title:q.title,text:q.text};render();window.scrollTo(0,0)}
- else if(a==='ptsave'){const w=timesPitch;if(!w)return;if(await api('pitch',{id:w.id,sec:$('pt-sec').value,kind:$('pt-kind').value,title:g('pt-title'),text:$('pt-text').value})){timesPitch=null;timesBox=true;toast(w.id?'Saved':'Pitch sent');render();window.scrollTo(0,0)}}
+ else if(a==='ptsave'){const w=timesPitch;if(!w)return;if(await api('pitch',{id:w.id,name:$('pt-name')?g('pt-name'):'',email:$('pt-email')?g('pt-email'):'',sec:$('pt-sec').value,kind:$('pt-kind').value,title:g('pt-title'),text:$('pt-text').value})){timesPitch=null;timesBox=!!db.me;toast(w.id?'Saved':'Pitch sent. Thank you!');render();window.scrollTo(0,0)}}
  else if(a==='ptback'){if(await api('pitchback',{id,note:g('ptn-'+id)})){toast('Sent back');render()}}
  else if(a==='ptdel'){if(!confirm('Delete this pitch?'))return;if(await api('pitchdel',{id})){toast('Deleted');render()}}
  else if(a==='idcard'){if(!me()){go({n:'join'});return}go({n:'idcard'})}
