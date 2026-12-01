@@ -764,7 +764,7 @@ const homeDiscover=()=>{if(filter!=='All')return'';
  const ppl=homeSug.map(x=>{const u=db.profiles.find(p=>p.id===x.id);return u?{u,why:x.why}:null}).filter(Boolean),m=me();
  const tp=top.length?`<section class="panel"><h2>🔥 Top posts</h2><ol class="hd-list">${top.map(p=>`<li><button type="button" class="link hd-t" data-a="open" data-id="${p.id}">${esc(p.title)}</button><div class="hint" style="margin:0">${p.media?esc(p.media)+' · ':''}by @${esc(user(p.by).handle||'')} · 🍊 ${p.likedBy.length} · 💬 ${p.comments.length}</div></li>`).join('')}</ol></section>`:'';
  const pp=ppl.length?`<section class="panel"><h2>People to find</h2><div class="hd-ppl">${ppl.map(({u,why})=>`<div class="hd-p">${av(u)}<button type="button" class="link" data-a="profile" data-id="${u.id}">${esc(u.name)}</button><div class="hint" style="margin:0">@${esc(u.handle)} · ${esc(why)}</div>${m?fbtn(u):'<button type="button" class="btn" data-a="join">Follow</button>'}</div>`).join('')}</div><button type="button" class="link" data-a="searchview">Search for more people →</button></section>`:'';
- return m?tp+pp:''};
+ return '' /* Top posts and People to find are hidden on Home */};
 function discoverView(){
  if(!sugCache)sugCache=suggestPeople();
  const live=db.posts.filter(p=>!p.draft);
