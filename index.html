@@ -205,8 +205,10 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .tt-mast h1{font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-weight:900;font-size:clamp(2.5rem,10vw,4.8rem);letter-spacing:-.02em;line-height:.95;margin:20px 0 10px;color:#3A2210}
 #tg .tt-mast p{margin:0;max-width:42ch;font-weight:500}
 #tg .tt-mast>.tt-fl{opacity:.9}
-#tg .tt-nav{position:relative;display:flex;gap:2px 22px;flex-wrap:wrap;margin:0 0 28px;background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
-#tg .tt-nav button{background:none;border:0;border-bottom:5px solid transparent;padding:10px 0 9px;cursor:pointer;font-weight:700;font-size:1rem;line-height:1.2;color:var(--mut);transition:color .2s}
+#tg .tt-nav{position:relative;display:flex;gap:2px 22px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:0 0 28px;background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
+#tg .tt-nav::-webkit-scrollbar{display:none}
+#tg .tt-nav button:focus-visible{outline-offset:-3px}
+#tg .tt-nav button{white-space:nowrap;flex:0 0 auto;background:none;border:0;border-bottom:5px solid transparent;padding:10px 0 9px;cursor:pointer;font-weight:700;font-size:1rem;line-height:1.2;color:var(--mut);transition:color .2s}
 #tg .tt-nav button[aria-current="true"]{color:var(--ink)}
 #tg .tt-ind{position:absolute;left:0;top:0;height:5px;background:#FF8A00;transition:transform .35s cubic-bezier(.3,.7,.2,1),width .35s cubic-bezier(.3,.7,.2,1);pointer-events:none}
 #tg .tt-slide{animation:ttslide .34s cubic-bezier(.2,.7,.2,1)}
@@ -391,6 +393,28 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .tt-tile:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--o)}
 #tg .tt-tw{margin:0 0 22px}#tg .tt-tog{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px}
 #tg .tt-mail{margin:12px 0 0!important;overflow-wrap:anywhere}
+
+/* Times: reading, navigation and tools */
+#tg h3.tt-sub{font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-weight:900;font-size:clamp(1.35rem,4.5vw,1.75rem);line-height:1.15;letter-spacing:-.01em;margin:30px 0 8px;max-width:40ch;color:var(--ink)}
+#tg h4.tt-sub3{font-size:1.1rem;font-weight:800;margin:22px 0 6px;color:var(--ink)}
+#tg .tt-ul{max-width:64ch;font-size:1.08rem;line-height:1.7;padding-left:1.4em;margin:0 0 1em}
+#tg .tt-ul li{margin:0 0 .4em;padding-left:.2em}
+#tg blockquote.tt-q{max-width:56ch;margin:26px 0;padding:2px 0 2px 18px;border-left:8px solid var(--o);font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-weight:800;font-size:clamp(1.2rem,4vw,1.45rem);line-height:1.3;color:var(--ink);white-space:pre-line}
+#tg .tt-pnav{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:28px 0 8px}
+#tg .tt-pn{display:flex;flex-direction:column;gap:4px;text-align:left;background:none;border:2px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;color:var(--ink);font:inherit;min-width:0;box-shadow:none}
+#tg .tt-pn.o{text-align:right;grid-column:2}
+#tg .tt-pn:hover{border-color:var(--o)}
+#tg .tt-pn span{font-size:.8rem;font-weight:800;color:var(--od);letter-spacing:.05em;text-transform:uppercase}
+#tg .tt-pn b{font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-size:1.05rem;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#tg .tt-moresec{margin-top:34px}
+#tg .tt-recent{margin:6px 0 10px}
+#tg .tt-tools{margin:26px 0 22px;border:2px solid var(--line);border-radius:14px;padding:0 16px}
+#tg .tt-tools>summary{cursor:pointer;font-weight:800;padding:14px 0;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px}
+#tg .tt-tools>summary::-webkit-details-marker{display:none}
+#tg .tt-tools>summary::after{content:"+";font-size:1.5rem;line-height:1;color:var(--od)}
+#tg .tt-tools[open]>summary::after{content:"\2013"}
+#tg .tt-tools .tt-tw{margin:0 0 16px}
+#tg .tt-foot{margin:34px 0 8px;padding-top:16px;border-top:2px solid var(--line);text-align:center}
 </style>
 </head>
 <body>
@@ -912,7 +936,7 @@ const TT=[['latest','Latest'],['movies','Movies/TV'],['books','Books'],['games',
 const TT_SEC=TT.filter(x=>x[0]!=='latest'&&x[0]!=='about');
 const TT_KINDS=['Article','Analysis','Explainer','Listicle','Review','Essay','Recommendation'];
 const TT_DEF={head:'The first edition is on its way.',body:"The Tangerine Times is our own paper: features, essays and recommendations written by our team.\n\nWe are still warming up the presses. Check back soon.",about:"The Tangerine Times is the publishing side of Tangerine Takes. Tangerine Takes is where everyone posts their own slices. The Times is where our team writes and edits longer pieces, features and picks.\n\nEvery piece is read by an editor before it goes live.",joinHead:'Join the Tangerine Tree',joinBody:'We are looking for writers, editors and creatives. Fill out our form and tell us what you would like to do.',abHead:'Peeled, sliced and shared.',abBody:'Tangerine Takes is a space to review and talk about movies, shows, books, games, music and internet culture. Rate with tangerines, write reviews and join the conversation.'};
-let timesSub=null,timesSubBox=false,timesPitch=null,timesBox=false,timesEdit=false,timesWrite=null,ttDir=1,ttLast=null;
+let timesSub=null,timesSubBox=false,timesPitch=null,timesBox=false,timesEdit=false,timesWrite=null,ttDir=1,ttLast=null,ttLim=10,ttKeep=false;
 function ttPath(v){if(v.cw){const u=(db.profiles||[]).find(x=>x.id===v.cw);return u?'/times/by/'+u.handle:'/times'}return v.pid?'/times/p/'+v.pid:v.fid?'/times/f/'+v.fid:'/times'+(v.s&&v.s!=='latest'?'/'+v.s:'')}
 function pathOf(v){
  const hd=id=>{const u=(db.profiles||[]).find(x=>x.id===id);return u?u.handle:null};
@@ -994,12 +1018,13 @@ function routeNow(){
   case'profile':{const u=byH(seg[1]);if(u&&(seg[2]==='followers'||seg[2]==='following'))return{n:'people',id:u.id,k:seg[2]};return u?{n:'profile',id:u.id}:{n:'feed'}}
  }
  return{n:'feed'}}
-function ttInd(){const nav=app.querySelector('.tt-nav'),ac=nav&&nav.querySelector('[aria-current="true"]'),ind=nav&&nav.querySelector('.tt-ind');if(!ac||!ind)return;
+function ttInd(){const nav=app.querySelector('.tt-nav'),ac=nav&&nav.querySelector('[aria-current="true"]'),ind=nav&&nav.querySelector('.tt-ind');if(ind&&!ac){ind.style.width='0px';ttLast=null;return}if(!ac||!ind)return;if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft=Math.max(0,ac.offsetLeft-(nav.clientWidth-ac.offsetWidth)/2);
  const to={x:ac.offsetLeft,y:ac.offsetTop+ac.offsetHeight-5,w:ac.offsetWidth},put=p=>{ind.style.transform='translate('+p.x+'px,'+p.y+'px)';ind.style.width=p.w+'px'};
  if(ttLast){ind.style.transition='none';put(ttLast);ind.getBoundingClientRect();ind.style.transition=''}
  put(to);ttLast=to}
 const ttLabel=k=>{const x=TT.find(y=>y[0]===k);return x?x[1]:k};
 const ttDraftRow=p=>`<article class="tt-row tt-noimg"><div><span class="hint">DRAFT · ${ttMeta(p)} · saved ${ttDate(p.ts)}</span><h3><button data-a="tpost" data-id="${p.id}">${esc(p.title)}</button></h3><p class="tt-ex">${p.text?esc(ttTwo(p.text)):'No content yet.'}</p><div class="actions"><button class="btn ghost" data-a="ttedit" data-id="${p.id}">Edit</button><button class="btn" data-a="ttpub" data-id="${p.id}">Publish</button><button class="btn ghost" data-a="ttdel" data-id="${p.id}">Delete</button></div></div></article>`;
+const ttRead=t=>Math.max(1,Math.round(plainLk(t).trim().split(/\s+/).filter(Boolean).length/220))+' min read';
 const ttMeta=p=>[p.kind,ttLabel(p.sec)].filter(Boolean).map(esc).join(' · ');
 const ttDate=ts=>new Date(ts).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
 const tRole=r=>db.profiles.filter(u=>((db.tstaff||{})[u.id]||[]).includes(r));
@@ -1008,7 +1033,20 @@ const swapsBox=()=>{const off=joinOff('swaps'),lead=isLead();if(off&&!lead)retur
  return `<section class="panel"${off?' style="opacity:.6"':''}><h2>Recommendation swaps 🔄</h2><p class="hint" style="margin-top:0">${off?'Swaps is OFF. Only you can see this box.':'Loved something and want more like it? Ask the community, or recommend something to someone else.'}</p><div class="actions" style="margin:0">${off?'':'<button class="btn" data-a="swaps">Open Swaps →</button>'}${lead?`<button class="btn ghost" data-a="joinoff" data-w="swaps">Swaps: ${off?'OFF · turn on':'ON · turn off'}</button>`:''}</div></section>`};
 const joinBtn=w=>isLead()?`<button class="${w==='home'?'hb-ed':'btn ghost'}" data-a="joinoff" data-w="${w}">Join us: ${joinOff(w)?'OFF · turn on':'ON · turn off'}</button>`:'';
 const ttJoin=T=>{if(joinOff('times'))return '';const m='mailto:'+esc(T.je)+'?subject='+encodeURIComponent('Joining the Tangerine Times');return `<div class="tt-join"><p style="font-weight:700">${esc(T.jh)}</p><p>${esc(T.jb)}</p>${T.jl?`<a class="btn" href="${esc(T.jl)}" target="_blank" rel="noopener noreferrer">Fill out the form →</a><p class="tt-mail">Or email <a class="link" href="${m}">${esc(T.je)}</a></p>`:`<a class="btn" href="${m}">Email ${esc(T.je)}</a>`}</div>`};
-const timesParas=t=>t.split(/\n\s*\n/).filter(x=>x.trim()).map(x=>`<p style="white-space:pre-line">${lkx(x.trim()).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')}</p>`).join('');
+const timesParas=t=>{const inl=x=>lkx(x).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>'),out=[];
+ String(t==null?'':t).split(/\n\s*\n/).filter(x=>x.trim()).forEach(blk=>{let k='',buf=[],st=1;
+  const fl=()=>{if(!buf.length)return;
+   if(k==='p')out.push(`<p style="white-space:pre-line">${inl(buf.join('\n'))}</p>`);
+   else if(k==='q')out.push(`<blockquote class="tt-q">${inl(buf.join('\n'))}</blockquote>`);
+   else out.push(`<${k}${k==='ol'&&st>1?' start="'+st+'"':''} class="tt-ul">${buf.map(x=>'<li>'+inl(x)+'</li>').join('')}</${k}>`);
+   buf=[];k=''};
+  blk.split('\n').forEach(raw=>{const ln=raw.replace(/\s+$/,'');if(!ln.trim())return;let m;
+   if(m=ln.match(/^(#{2,3})\s+(.+)$/)){fl();out.push(m[1].length===2?`<h3 class="tt-sub">${inl(m[2])}</h3>`:`<h4 class="tt-sub3">${inl(m[2])}</h4>`)}
+   else if(m=ln.match(/^[-•]\s+(.+)$/)){if(k!=='ul')fl();k='ul';buf.push(m[1])}
+   else if(m=ln.match(/^(\d{1,2})[.)]\s+(.+)$/)){if(k!=='ol'){fl();st=+m[1]}k='ol';buf.push(m[2])}
+   else if(m=ln.match(/^>\s?(.*)$/)){if(k!=='q')fl();k='q';buf.push(m[1])}
+   else{if(k!=='p')fl();k='p';buf.push(ln)}});
+  fl()});return out.join('')};
 const BN_DEF={k1:'Our own paper',h1:'The Tangerine Times',t1:'Our own paper, written by the team. Coming soon.',b1:'📰 Read the Tangerine Times →',k2:'About us',h2:'Tangerine Takes',t2:'is a space where people review and talk about movies, shows, books, games, music and internet culture.',b2:'About the Tangerine Takes →',k3:'Join us',b3:'You can apply here →'};
 const bnT=t=>{const o={};Object.keys(BN_DEF).forEach(k=>{o[k]=(t.bn&&t.bn[k])||BN_DEF[k]});return o};
 const timesBanner=()=>{const t=db.times||{},B=bnT(t),adm=isLead(),jl=/^https?:\/\//i.test(t.joinLink||'')?t.joinLink:'',je=t.joinEmail||ABOUT_EMAIL,jh=t.joinHead||TT_DEF.joinHead,jb=t.joinBody||TT_DEF.joinBody;
@@ -1069,7 +1107,15 @@ const ttEngage=(p,k)=>{const u=me(),lk2=p.likedBy||[],liked=!!u&&lk2.includes(u.
   return main+reps+form};
  const sec=`<section class="panel" id="tt-comments" style="margin-top:18px"><h2>Comments (${n})</h2>${n?cs.map(one).join(''):'<p class="empty">No comments yet. Start the conversation.</p>'}${u?`<div class="cform"><input id="tc-t" maxlength="300" placeholder="Comment as ${esc(u.name)}" aria-label="Write a comment"><button class="btn" data-a="tcsend" data-id="${p.id}">Comment</button></div>`:'<div class="actions"><button class="btn" data-a="join">Log in to comment</button></div>'}</section>`;
  return row+sec};
-const ttArticle=p=>`<article class="tt-art"><button class="link" data-a="timestab" data-s="${p.sec}">← ${esc(ttLabel(p.sec))}</button>${p.img?`<img class="tt-img" style="margin-top:12px" src="/api?img=${p.img}" alt="">`:''}<span class="hint" style="display:block;margin-top:14px">${p.draft?'DRAFT preview · this is how it will look once published · only publishers and admins can see it · ':''}${ttMeta(p)} · ${ttDate(p.ts)}</span><h2 class="tt-h">${esc(p.title)}</h2>${ttCredits(p)}<div class="tt-text">${timesParas(p.text)}</div>${ttRefs(p)}${p.draft?'':ttEngage(p,'p')}${db.canTimes?`<div class="actions">${p.draft?`<button class="btn" data-a="ttpub" data-id="${p.id}">Publish</button>`:`<button class="btn ghost" data-a="tfeat" data-id="${p.id}">${p.feat?'★ Unfeature':'☆ Feature'}</button>`}<button class="btn ghost" data-a="ttedit" data-id="${p.id}">Edit</button><button class="btn ghost" data-a="ttdel" data-id="${p.id}">Delete</button></div>`:''}</article>`;
+const ttSorted=p=>(db.tposts||[]).filter(x=>!x.draft&&x.sec===p.sec).sort((a,b)=>b.ts-a.ts);
+const ttSib=p=>{const L=ttSorted(p),i=L.findIndex(x=>x.id===p.id);if(i<0)return'';const nw=L[i-1],od=L[i+1];if(!nw&&!od)return'';
+ const b=(q,l,c)=>q?`<button type="button" class="tt-pn ${c}" data-a="tpost" data-id="${q.id}"><span>${l}</span><b>${esc(q.title)}</b></button>`:'';
+ return `<nav class="tt-pnav" aria-label="More from ${esc(ttLabel(p.sec))}">${b(nw,'← Newer','n')}${b(od,'Older →','o')}</nav>`};
+const ttMore=p=>{const L=ttSorted(p),i=L.findIndex(x=>x.id===p.id),skip=[p.id,(L[i-1]||{}).id,(L[i+1]||{}).id],R=L.filter(x=>!skip.includes(x.id)).slice(0,3);if(!R.length)return'';
+ return `<section class="tt-moresec"><h2 class="tt-sh">More in ${esc(ttLabel(p.sec))}</h2>${R.map(ttRow).join('')}<button type="button" class="link" data-a="timestab" data-s="${p.sec}">See all in ${esc(ttLabel(p.sec))} →</button></section>`};
+const ttPage=(arr,head)=>{if(!arr.length)return'';return `<section class="tt-recent">${head?`<h2 class="tt-sh">${head}</h2>`:''}${arr.slice(0,ttLim).map(ttRow).join('')}${arr.length>ttLim?`<div class="actions" style="justify-content:center"><button type="button" class="btn ghost" data-a="ttmore">Load more (${arr.length-ttLim} more)</button></div>`:''}</section>`};
+function ttTitle(){const B='The Tangerine Times';try{const P=view.pid&&(db.tposts||[]).find(x=>x.id===view.pid);if(P)return P.title+' | '+B;const F=view.fid&&(db.flipbooks||[]).find(x=>x.id===view.fid);if(F)return F.title+' | '+B;if(view.s&&view.s!=='latest'&&!view.cw)return ttLabel(view.s)+' | '+B}catch(e){}return B}
+const ttArticle=p=>`<article class="tt-art"><button class="link" data-a="timestab" data-s="${p.sec}">← ${esc(ttLabel(p.sec))}</button>${p.img?`<img class="tt-img" style="margin-top:12px" src="/api?img=${p.img}" alt="">`:''}<span class="hint" style="display:block;margin-top:14px">${p.draft?'DRAFT preview · this is how it will look once published · only publishers and admins can see it · ':''}${ttMeta(p)} · ${ttDate(p.ts)}${p.draft?'':' · '+ttRead(p.text)}</span><h2 class="tt-h">${esc(p.title)}</h2>${ttCredits(p)}<div class="tt-text">${timesParas(p.text)}</div>${ttRefs(p)}${p.draft?'':ttSib(p)+ttEngage(p,'p')}${db.canTimes?`<div class="actions">${p.draft?`<button class="btn" data-a="ttpub" data-id="${p.id}">Publish</button>`:`<button class="btn ghost" data-a="tfeat" data-id="${p.id}">${p.feat?'★ Unfeature':'☆ Feature'}</button>`}<button class="btn ghost" data-a="ttedit" data-id="${p.id}">Edit</button><button class="btn ghost" data-a="ttdel" data-id="${p.id}">Delete</button></div>`:''}${p.draft?'':ttMore(p)}</article>`;
 const ttPrevHtml=()=>{const w=timesWrite||{};return w.data?`<img class="tt-img" src="${w.data}" alt="Photo preview">`:w.img?`<img class="tt-img" src="/api?img=${esc(w.img)}" alt="Current photo">`:'<div class="tt-ph">No photo yet (16:9)</div>'};
 function ttPrev(){const e=$('tt-prev');if(e)e.innerHTML=ttPrevHtml()}
 function photoCrop(f,cb){if(!f)return;if(!/^image\//.test(f.type)){toast('Choose an image file');return}
@@ -1263,7 +1309,7 @@ function ttForm(){const w=timesWrite,wr=tRole('writer'),ar=tRole('artist'),pb=[.
  ${crField('cpub')}
  ${crField('ops')}
  ${!wr.length||!ar.length?'<p class="hint">Writers and artists show up in these lists once an admin adds them under Times team (bottom of the Latest page).</p>':''}
- <label for="tt-text">Content</label>${fmtBar('tt-text')}<textarea id="tt-text" data-lk maxlength="20000" style="min-height:340px">${esc(w.text||'')}</textarea>
+ <label for="tt-text">Content</label><p class="hint" style="margin:0 0 6px">Leave a blank line between paragraphs. Start a line with <b>##</b> for a heading, <b>-</b> for a bullet, <b>1.</b> for a numbered list, or <b>&gt;</b> for a pull quote.</p>${fmtBar('tt-text')}<textarea id="tt-text" data-lk maxlength="20000" style="min-height:340px">${esc(w.text||'')}</textarea>
  <label for="tt-refs">References (optional)</label>${fmtBar('tt-refs')}<textarea id="tt-refs" data-lk maxlength="3000" style="min-height:110px" placeholder="One source per line. For example: Author, Title, Year, or a link.">${esc(w.refs||'')}</textarea><p class="hint">Shows in small text at the end of the piece, as a numbered list. One reference per line.</p>
  <div class="actions"><button class="btn" data-a="ttsave">${w.id&&!w.draft?'Save changes':'Publish'}</button>${!w.id||w.draft?`<button class="btn ghost" data-a="ttdraft">Save draft</button>`:''}<button class="btn ghost" data-a="ttcancel">Cancel</button></div><p class="hint">Drafts are only visible to publishers and admins.</p></section>`}
 /* ---- Tiny QR code maker for the Member ID back ---- */
@@ -1491,7 +1537,7 @@ const ttTeams=(T,adm,small)=>[['Editorial Team',T.ed,0],['Creatives and Publishi
 function timesView(){
  const allT=db.tposts||[],tp=allT.filter(x=>!x.draft),pst=view.pid&&allT.find(x=>x.id===view.pid),s=pst?pst.sec:(TT.some(x=>x[0]===view.s)?view.s:'latest'),t=db.times||{},adm=isLead(),can=!!db.canTimes;
  const T={head:t.head||TT_DEF.head,body:t.body||TT_DEF.body,about:t.about||TT_DEF.about,jh:t.joinHead||TT_DEF.joinHead,jb:t.joinBody||TT_DEF.joinBody,je:t.joinEmail||ABOUT_EMAIL,ah:t.abHead||TT_DEF.abHead,ab:t.abBody||TT_DEF.abBody,jl:/^https?:\/\//i.test(t.joinLink||'')?t.joinLink:'',ed:t.editorial||[],bn:bnT(t),ap:t.artpub||[],cr:(db.about&&db.about.crew)||[]};
- const mast=`<header class="tt-mast"><button class="tt-back" data-a="feed">← Back to Tangerine Takes</button><h1>The Tangerine Times</h1><p>An online publication for media, pop and internet culture, written and curated by the Tangerine Takes team.</p></header><nav class="tt-nav" aria-label="Tangerine Times sections"><span class="tt-ind" aria-hidden="true"></span>${TT.map(x=>`<button data-a="timestab" data-s="${x[0]}" aria-current="${x[0]===s}">${x[1]}</button>`).join('')}</nav>`;
+ const mast=`<header class="tt-mast"><button class="tt-back" data-a="feed">← Back to Tangerine Takes</button><h1>The Tangerine Times</h1><p>An online publication for media, pop and internet culture, written and curated by the Tangerine Takes team.</p></header><nav class="tt-nav" aria-label="Tangerine Times sections"><span class="tt-ind" aria-hidden="true"></span>${TT.filter(x=>x[0]!=='about').map(x=>`<button data-a="timestab" data-s="${x[0]}" aria-current="${x[0]===s}">${x[1]}</button>`).join('')}</nav>`;
  if(timesSub&&db.canSubmit)return mast+subForm();
  if(timesSubBox&&(db.canSubmit||db.canReviewSub))return mast+subBox();
  if(timesPitch&&db.canPitch)return mast+ptForm();
@@ -1504,17 +1550,18 @@ function timesView(){
  let body;
  const tile=(a,t,x)=>`<button class="tt-tile" data-a="${a}"><b>${t}</b><span>${x}</span></button>`,pOn=!!db.pitchOpen,sOn=!!db.subOpen,rvP=db.canReviewPitch,rvS=db.canReviewSub,guest=!db.me;
  const pitchBtns=!pst&&(s==='latest'||s==='magazine'||s==='about')&&(db.canPitch||rvP||db.canSubmit||rvS||(guest&&sOn))?`<div class="tt-tw"><div class="tt-tiles">${db.canPitch?tile('ptnew','Pitch my idea','Tell us what you want to write'):''}${!guest&&(db.canPitch||rvP)?tile('ptopenbox',rvP?'Pitch box'+((db.pitches||[]).length?' ('+db.pitches.length+')':''):'My pitches',rvP?'Check pitches':'See what you sent'):''}${db.canSubmit?tile('subnew','Submission box','Send us a finished piece'):''}${guest&&sOn?tile('join','Submission box','Log in to submit'):''}${db.canSubmit||rvS?tile('subopenbox',rvS?'Submissions'+((db.subs||[]).length?' ('+db.subs.length+')':''):'My submissions',rvS?'Check submissions':'See what you sent'):''}</div>${rvP?`<div class="tt-tog"><button class="link" data-a="ptopen">Pitches: ${pOn?'ON · turn off':'OFF · turn on'}</button><button class="link" data-a="subopen">Submissions: ${sOn?'ON · turn off':'OFF · turn on'}</button></div>`:''}</div>`:'';
+ const tools=pitchBtns?`<details class="tt-tools"${rvP||rvS?' open':''}><summary>${rvP||rvS?'Pitches and submissions':'Write for the Times'}</summary>${pitchBtns}</details>`:'';
  if(s==='magazine'&&fbFind())body=fbOpen(fbFind())+join;
  else if(pst)body=ttArticle(pst)+join;
- else if(s==='about')body=pitchBtns+`<section class="tt-soon"><h2>About the Times</h2>${timesParas(T.about)}</section>${ttTeams(T,adm,false)}${join}${editBtn}`;
+ else if(s==='about')body=`<section class="tt-soon"><h2>About the Times</h2>${timesParas(T.about)}</section>${ttTeams(T,adm,false)}${tools}${join}${editBtn}`;
  else{const list=s==='latest'?tp:tp.filter(x=>s==='magazine'?(x.sec==='magazine'||!!x.issue):x.sec===s);
   const dr=can?allT.filter(x=>x.draft&&(s==='latest'||(s==='magazine'?(x.sec==='magazine'||!!x.issue):x.sec===s))):[],drb=dr.length?`<section class="tt-soon" style="margin:0 0 22px"><h3>Drafts (${dr.length})</h3>${dr.map(ttDraftRow).join('')}</section>`:'';
-  if(list.length)body=pitchBtns+writeBtn+drb+(s==='latest'?ttHero(tp)+ttFeatured(tp,can)+ttTeams(T,adm,true)+join+editBtn:list.map(ttRow).join('')+join);
-  else if(s==='latest')body=pitchBtns+writeBtn+drb+`<section class="tt-soon"><h2>${esc(T.head)}</h2>${timesParas(T.body)}</section>${ttTeams(T,adm,true)}${join}${editBtn}`;
-  else body=pitchBtns+writeBtn+drb+(s==='magazine'&&(db.flipbooks||[]).length?'':`<section class="tt-soon"><h2>${esc(ttLabel(s))} is coming soon.</h2><p>Nothing has been published here yet.</p></section>`)+join}
+  if(list.length)body=writeBtn+drb+(s==='latest'?ttHero(tp)+ttFeatured(tp,can)+ttPage(tp.slice(5),'More recent')+ttTeams(T,adm,true)+tools+join+editBtn:ttPage(list,'')+tools+join);
+  else if(s==='latest')body=writeBtn+drb+`<section class="tt-soon"><h2>${esc(T.head)}</h2>${timesParas(T.body)}</section>${ttTeams(T,adm,true)}${tools}${join}${editBtn}`;
+  else body=writeBtn+drb+(s==='magazine'&&(db.flipbooks||[]).length?'':`<section class="tt-soon"><h2>${esc(ttLabel(s))} is coming soon.</h2><p>Nothing has been published here yet.</p></section>`)+tools+join}
  if(s==='magazine'&&!pst&&!fbFind())body=issueBox()+fbShelf()+body;
  if(s==='latest'&&!pst&&isLead())body+=tsBox();
- const dx=ttDir*28;ttDir=0;return mast+`<div class="tt-slide" style="--dx:${dx}px">${body}</div>`}
+ const dx=ttDir*28;ttDir=0;const keep=ttKeep;ttKeep=false;const foot=s==='about'?'':`<p class="tt-foot"><button type="button" class="link" data-a="timestab" data-s="about">About the Times</button></p>`;return mast+`<div class="${keep?'':'tt-slide'}" style="--dx:${dx}px">${body}${foot}</div>`}
 
 const draftsView=u=>{const l=(db.drafts||[]).filter(p=>p.by===u.id);return me()&&me().id===u.id&&l.length?`<section class="panel"><h2>Your drafts</h2>${l.map(p=>`<div class="cm" style="align-items:center;flex-wrap:wrap"><span style="flex:1 1 200px">${esc(p.title)}${p.media&&p.media!==p.title?' <span class="hint">'+esc(p.type)+' - '+esc(p.media)+'</span>':''}</span><button class="btn ghost" data-a="editp" data-id="${p.id}">Edit</button><button class="link" data-a="open" data-id="${p.id}">Open</button></div>`).join('')}</section>`:''};
 const bannerBox=()=>db.banner?`<section class="panel" style="background:var(--os);border-color:var(--o)"><h2>📣 ${esc(db.banner.title||'Announcement')}</h2>${db.banner.title&&db.banner.text||(!db.banner.title&&db.banner.text)?`<div class="body">${lk(db.banner.text)}</div>`:''}</section>`:'';
@@ -1815,7 +1862,7 @@ function render(){
  else if(view.n==='post'){const p=postById(view.id);if(p&&!p.draft)markSeen(p.id);body=p?postView(p):feedView()}
  else if(view.n==='profile')body=profileView(user(view.id));
  else body=feedView();
- const tt=view.n==='times';$('tg').classList.toggle('intimes',tt);$('tg').classList.toggle('li',!!me()&&!tt);document.title=tt?'The Tangerine Times':'Tangerine Takes';app.innerHTML=(tt?'':bar())+body+(tt?'':legalFoot());nudgeBar();if(view.n==='idcard')idDraw();{const s2=$('tg-s2');if(s2)s2.style.display=me()?'none':'block';fitTitle()}if(tt){ttInd();ttCar();fbInit()}else{ttLast=null;fbS=null}hbInit();
+ const tt=view.n==='times';$('tg').classList.toggle('intimes',tt);$('tg').classList.toggle('li',!!me()&&!tt);document.title=tt?ttTitle():'Tangerine Takes';app.innerHTML=(tt?'':bar())+body+(tt?'':legalFoot());nudgeBar();if(view.n==='idcard')idDraw();{const s2=$('tg-s2');if(s2)s2.style.display=me()?'none':'block';fitTitle()}if(tt){ttInd();ttCar();fbInit()}else{ttLast=null;fbS=null}hbInit();
  if(obs){obs.disconnect();obs=null}
  const mo=$('more');if(mo){obs=new IntersectionObserver(es=>{if(es[0].isIntersecting)loadMore()},{rootMargin:'500px'});obs.observe(mo)}
  try{autoRestore()}catch(e){}initRte();const ft=$('f-text');if(ft)grow(ft);
@@ -1863,8 +1910,8 @@ app.addEventListener('click',async e=>{
  else if(a==='feed'){pre=null;feedWant=20;go({n:'feed'})}
  else if(a==='join'){pickAv=AVATARS[0];go({n:'join'})}
  else if(a==='searchview')go({n:'search'});
- else if(a==='times'){timesEdit=false;timesWrite=null;fbWrite=null;timesPitch=null;timesBox=false;timesSub=null;timesSubBox=false;ttDir=1;ttLast=null;ttCarI=0;go({n:'times',s:'latest'})}
- else if(a==='timestab'){timesEdit=false;timesWrite=null;fbWrite=null;timesPitch=null;timesBox=false;timesSub=null;timesSubBox=false;ttCarI=0;const oi=TT.findIndex(x=>x[0]===(view.s||'latest')),ni=TT.findIndex(x=>x[0]===b.dataset.s);if(oi===ni&&!view.pid&&!view.fid&&!view.cw)return;ttDir=(view.pid||view.fid||view.cw)&&oi===ni?-1:(ni>=oi?1:-1);go({n:'times',s:b.dataset.s})}
+ else if(a==='times'){ttLim=10;timesEdit=false;timesWrite=null;fbWrite=null;timesPitch=null;timesBox=false;timesSub=null;timesSubBox=false;ttDir=1;ttLast=null;ttCarI=0;go({n:'times',s:'latest'})}
+ else if(a==='timestab'){ttLim=10;timesEdit=false;timesWrite=null;fbWrite=null;timesPitch=null;timesBox=false;timesSub=null;timesSubBox=false;ttCarI=0;const oi=TT.findIndex(x=>x[0]===(view.s||'latest')),ni=TT.findIndex(x=>x[0]===b.dataset.s);if(oi===ni&&!view.pid&&!view.fid&&!view.cw)return;ttDir=(view.pid||view.fid||view.cw)&&oi===ni?-1:(ni>=oi?1:-1);go({n:'times',s:b.dataset.s})}
  else if(a==='editcrew'){if(!isLead())return;timesEdit=false;timesWrite=null;aboutEdit=true;go({n:'about'})}
  else if(a==='edittimes'){timesEdit=true;timesWrite=null;render()}
  else if(a==='canceltimes'){timesEdit=false;render()}
@@ -1901,7 +1948,7 @@ app.addEventListener('click',async e=>{
  else if(a==='ttwrite'){if(!db.canTimes)return;timesEdit=false;timesWrite={id:'',sec:TT_SEC.some(x=>x[0]===view.s&&x[0]!=='magazine')?view.s:'movies',kind:'Article',refs:'',img:'',data:'',title:'',text:'',by:'',art:'',layout:'',cpub:'',ops:'',issue:'',cover:'',review:''};render();window.scrollTo(0,0)}
  else if(a==='ttedit'){const q=(db.tposts||[]).find(x=>x.id===id);if(!q||!db.canTimes)return;timesEdit=false;timesWrite={id:q.id,draft:!!q.draft,sec:q.sec,kind:q.kind||'Article',refs:q.refs||'',img:q.img||'',data:'',title:q.title,text:q.text,by:ids(q.by),art:ids(q.art),layout:ids(q.layout),cpub:ids(q.cpub),ops:ids(q.ops),issue:q.issue||'',cover:ids(q.cover),review:ids(q.review)};render();window.scrollTo(0,0)}
  else if(a==='ttcancel'){timesWrite=null;render()}
- else if(a==='ttshare'){const url=location.origin+b.dataset.u;try{await navigator.clipboard.writeText(url);toast('Link copied')}catch(e){const i=document.createElement('textarea');i.value=url;document.body.appendChild(i);i.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}i.remove();if(ok)toast('Link copied');else prompt('Copy this link',url)}}
+ else if(a==='ttshare'){const url=location.origin+b.dataset.u;if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({title:b.dataset.t||document.title,url});return}catch(e){if(e&&e.name==='AbortError')return}}try{await navigator.clipboard.writeText(url);toast('Link copied')}catch(e){const i=document.createElement('textarea');i.value=url;document.body.appendChild(i);i.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}i.remove();if(ok)toast('Link copied');else prompt('Copy this link',url)}}
  else if(a==='fbnew'){if(!db.canTimes)return;timesEdit=false;timesWrite=null;fbWrite={id:'',title:'',sub:'',desc:'',roll:'# Written by\n\n# Creative by\n\n# Layout by\n\n# Publishing team\n\n# Operations team',by:'',art:'',layout:'',cpub:'',ops:'',issue:'',cover:'',review:'',pages:[]};render();window.scrollTo(0,0)}
  else if(a==='fbedit'){const q=(db.flipbooks||[]).find(x=>x.id===id);if(!q||!db.canTimes)return;fbWrite={id:q.id,draft:!!q.draft,title:q.title,sub:q.sub||'',desc:q.desc||'',roll:(q.roll||[]).map(x=>x.name+(x.role?' | '+x.role:'')).join('\n'),by:ids(q.by),art:ids(q.art),layout:ids(q.layout),cpub:ids(q.cpub),ops:ids(q.ops),issue:q.issue||'',cover:ids(q.cover),review:ids(q.review),pages:q.pages.map(x=>({id:x}))};render();window.scrollTo(0,0)}
  else if(a==='fbcancel'){fbDropNew();fbWrite=null;render()}
@@ -1933,6 +1980,7 @@ app.addEventListener('click',async e=>{
  else if(a==='tcdelr'){if(!confirm('Delete this reply?'))return;const y=window.scrollY;if(await api('tdelreply',{id,i:+b.dataset.i,j:+b.dataset.j})){render();window.scrollTo(0,y)}}
  else if(a==='ttreport'){reportDialog('tcomment',id,+b.dataset.i)}
  else if(a==='tpost'){const q=(db.tposts||[]).find(x=>x.id===id);if(!q)return;timesEdit=false;timesWrite=null;fbWrite=null;timesPitch=null;timesBox=false;timesSub=null;timesSubBox=false;ttDir=1;go({n:'times',s:q.sec,pid:q.id})}
+ else if(a==='ttmore'){const y=window.scrollY,o=ttLim;ttLim+=10;ttKeep=true;render();window.scrollTo(0,y);const r=app.querySelectorAll('.tt-recent .tt-row h3 button');if(r[o])r[o].focus({preventScroll:true})}
  else if(a==='ttcar'){const t=app.querySelector('.tt-car');if(t)t.scrollBy({left:(+b.dataset.d)*t.clientWidth,behavior:ttMotion()})}
  else if(a==='hbcar'){hbGo(hbI+(+b.dataset.d))}
  else if(a==='hbdot'){hbGo(+b.dataset.i)}
