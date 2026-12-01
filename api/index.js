@@ -4,12 +4,13 @@ import nodemailer from "nodemailer";
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 
 const redis = Redis.fromEnv({ automaticDeserialization: false });
-const PIECES = ["users", "posts", "lists", "msgs", "clubs", "cmsgs", "features", "meta", "tposts", "pitches", "flipbooks"];
+/* CHANGED: "subs" added (Submission box: finished pieces from team members) */
+const PIECES = ["users", "posts", "lists", "msgs", "clubs", "cmsgs", "features", "meta", "tposts", "pitches", "subs", "flipbooks"];
 /* CHANGED: "picks" added (Fresh pick list with draft / live / archived) */
 /* CHANGED: "issues" added (Zine issues, written by Editorial) */
 /* CHANGED: "events" added (seasonal events: awards predictions, Wrapped, horror week, custom) */
 /* CHANGED: "meets" added (Parties: watch party, listening party, read-along, game night) */
-const META = ["reports", "pick", "picks", "suspended", "sessions", "resets", "fails", "core", "admins", "mods", "banner", "prompts", "polls", "bingos", "reposts", "about", "times", "crew", "tstaff", "pitchOpen", "joinOff", "idOn", "idqr", "issues", "legal", "asks", "askOpen", "swaps", "events", "takes", "guesses", "challenges", "meets"];
+const META = ["reports", "pick", "picks", "suspended", "sessions", "resets", "fails", "core", "admins", "mods", "banner", "prompts", "polls", "bingos", "reposts", "about", "times", "crew", "tstaff", "pitchOpen", "subOpen", "joinOff", "idOn", "idqr", "issues", "legal", "asks", "askOpen", "swaps", "events", "takes", "guesses", "challenges", "meets"];
 const pack = v => gzipSync(JSON.stringify(v)).toString("base64");
 const unpack = s => JSON.parse(gunzipSync(Buffer.from(s, "base64")).toString());
 async function load() {
@@ -35,10 +36,12 @@ async function load() {
   if (!db.tstaff || typeof db.tstaff !== "object" || Array.isArray(db.tstaff)) db.tstaff = {};
   if (!Array.isArray(db.tposts)) db.tposts = [];
   if (!Array.isArray(db.pitches)) db.pitches = [];
+  if (!Array.isArray(db.subs)) db.subs = [];
   if (!Array.isArray(db.flipbooks)) db.flipbooks = [];
   db.tposts.forEach(x => { if (!Array.isArray(x.likedBy)) x.likedBy = []; });
   db.flipbooks.forEach(x => { if (!Array.isArray(x.likedBy)) x.likedBy = []; if (!Array.isArray(x.comments)) x.comments = []; });
   db.pitchOpen = !!db.pitchOpen;
+  db.subOpen = !!db.subOpen;
   if (!Array.isArray(db.issues)) db.issues = [];
   db.idOn = !!db.idOn;
   if (!db.legal || typeof db.legal !== "object" || Array.isArray(db.legal)) db.legal = {};
@@ -134,7 +137,7 @@ const checkPw = (pw, h) => {
   return a.length === b.length && timingSafeEqual(a, b);
 };
 const emailOk = e => e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
-const fresh = () => ({ users: [], posts: [], lists: [], msgs: [], clubs: [], cmsgs: [], features: [], core: {}, crew: {}, tstaff: {}, tposts: [], pitches: [], flipbooks: [], pitchOpen: false, issues: [], idOn: false, idqr: "", legal: {}, asks: [], askOpen: false, swaps: [], events: [], takes: [], guesses: [], challenges: [], meets: [], joinOff: { home: false, times: false, team: false, swaps: false }, admins: [], mods: [], banner: null, about: null, times: null, prompts: [], polls: [], bingos: [], reposts: [], reports: [], pick: null, picks: [], suspended: [], sessions: {}, resets: {}, fails: {} });
+const fresh = () => ({ users: [], posts: [], lists: [], msgs: [], clubs: [], cmsgs: [], features: [], core: {}, crew: {}, tstaff: {}, tposts: [], pitches: [], subs: [], flipbooks: [], pitchOpen: false, subOpen: false, issues: [], idOn: false, idqr: "", legal: {}, asks: [], askOpen: false, swaps: [], events: [], takes: [], guesses: [], challenges: [], meets: [], joinOff: { home: false, times: false, team: false, swaps: false }, admins: [], mods: [], banner: null, about: null, times: null, prompts: [], polls: [], bingos: [], reposts: [], reports: [], pick: null, picks: [], suspended: [], sessions: {}, resets: {}, fails: {} });
 const U = (db, id) => db.users.find(u => u.id === id);
 const TP = (db, id) => db.tposts.find(x => x.id === id) || db.flipbooks.find(x => x.id === id) || bad("Piece not found");
 
@@ -175,7 +178,13 @@ async function putImg(old, d) {
 /* Pitch box: reviewers (admins, Times publishers, Editorial editors) can see, edit, send back and delete.
    Pitchers are reviewers, Times writers, Editorial/Team badge holders, or every member when the lead admin opens it. */
 const canReviewPitch = (db, id) => !!id && (isAdminU(db, U(db, id)) || tRolesOf(db, id).includes("publisher") || rolesOf(db, id).includes("editor"));
-const canPitch = (db, id) => !!id && (canReviewPitch(db, id) || db.pitchOpen || tRolesOf(db, id).includes("writer") || !!db.crew[id]);
+/* Team members (reviewers, Editorial, Times staff, team badge holders) do not pitch or submit. They review.
+   Everyone else (non-team members) can pitch or submit only while the lead admin has that box turned on. */
+const isTeam = (db, id) => !!id && (canReviewPitch(db, id) || rolesOf(db, id).length > 0 || tRolesOf(db, id).length > 0 || !!db.crew[id]);
+const canPitch = (db, id) => !!id && !isTeam(db, id) && !!db.pitchOpen;
+/* Submission box: same rules as pitches, with its own on/off switch. Reviewers always see the box. */
+const canReviewSub = canReviewPitch;
+const canSubmit = (db, id) => !!id && !isTeam(db, id) && !!db.subOpen;
 
 function cleanTop(t) {
   const o = {};
@@ -373,9 +382,14 @@ function out(db, uid, extra) {
           : { ...c, replies: (c.replies || []).map(r => bs.has(r.by) ? { hidden: true } : r) })
       })),
       /* Pitch box */
-      canPitch: !!(me && canPitch(db, me.id)),
+      canPitch: me ? canPitch(db, me.id) : !!db.pitchOpen, /* visitors who are not logged in can pitch while the box is open */
       canReviewPitch: !!(me && canReviewPitch(db, me.id)),
       pitchOpen: !!db.pitchOpen,
+      /* Submission box */
+      subOpen: !!db.subOpen,
+      canSubmit: !!(me && canSubmit(db, me.id)),
+      canReviewSub: !!(me && canReviewSub(db, me.id)),
+      subs: !me ? [] : db.subs.filter(p => canReviewSub(db, me.id) || p.by === me.id).sort((a, b) => b.ts - a.ts),
       joinOff: db.joinOff,
       pitches: !me ? [] : db.pitches.filter(p => canReviewPitch(db, me.id) || p.by === me.id).sort((a, b) => b.ts - a.ts),
       /* CHANGED: drafts and archived bingo cards, polls and drafts of prompts are only sent to admins */
@@ -831,6 +845,7 @@ export default async function handler(req, res) {
         delete db.crew[id];
         delete db.tstaff[id];
         db.pitches = db.pitches.filter(x => x.by !== id);
+        db.subs = db.subs.filter(x => x.by !== id);
         [...db.tposts, ...db.flipbooks].forEach(x => ["by", "art", "layout", "cpub", "ops", "cover", "review"].forEach(f => { x[f] = (Array.isArray(x[f]) ? x[f] : []).filter(k => k !== id); }));
         db.tposts.forEach(x => {
           x.comments = (x.comments || []).filter(c => c.by !== id);
@@ -1203,14 +1218,19 @@ export default async function handler(req, res) {
 
       /* ---- Pitch box (Times) ---- */
       case "pitch": {
-        const m = me();
-        if (!canPitch(db, m.id)) bad("Pitching is not open to you yet");
+        /* Pitching does not need an account. Logged-in non-team members and visitors can pitch while the box is open. */
+        const m = uid ? U(db, uid) : null;
+        if (m ? !canPitch(db, m.id) : !db.pitchOpen) bad("Pitching is closed right now, or reserved for non-team members");
+        if (d.id && !m) bad("Log in to edit a pitch");
+        const gName = m ? "" : clip(d.name, 60), gEmail = m ? "" : clip(d.email, 120).toLowerCase();
+        if (!m && !gName) bad("Add your name so the team knows who sent it");
+        if (gEmail && !emailOk(gEmail)) bad("That email does not look right. Leave it empty if you prefer.");
         const sec = TSEC.includes(d.sec) ? d.sec : bad("Pick a section");
         const kind = TKINDS.includes(d.kind) ? d.kind : bad("Pick a type");
         const title = clip(d.title, 140), text = clip(d.text, 3000);
         if (!title) bad("Add a headline first");
         if (!text) bad("Write your pitch first");
-        const reviewer = canReviewPitch(db, m.id);
+        const reviewer = !!m && canReviewPitch(db, m.id);
         if (d.id) {
           const p = db.pitches.find(x => x.id === d.id) || bad("Pitch not found");
           if (p.by !== m.id && !reviewer) bad("You can only edit your own pitches");
@@ -1218,11 +1238,14 @@ export default async function handler(req, res) {
           if (p.by === m.id && p.status === "returned") { p.status = "pending"; p.note = ""; } /* writer fixed it and sends it again */
         } else {
           if (db.pitches.length >= 300) bad("The pitch box is full. Ask a publisher to clear old ones.");
-          if (db.pitches.filter(x => x.by === m.id).length >= 20) bad("You have 20 pitches waiting. Wait for a reply first.");
-          db.pitches.push({ id: id8(), by: m.id, sec, kind, title, text, status: "pending", note: "", ts: Date.now() });
-          db.users.filter(u => canReviewPitch(db, u.id) && u.id !== m.id && u.email).forEach(rv => mails.push(() => sendMail(rv.email, "Times: new pitch",
-            `${m.name} (@${m.handle}) sent a pitch: "${title}".\n\nOpen the Tangerine Times and tap Pitch box.`,
-            `<p><b>${esc(m.name)}</b> (@${esc(m.handle)}) sent a pitch: <b>${esc(title)}</b>.</p><p>Open the Tangerine Times and tap Pitch box.</p>`)));
+          if (m && db.pitches.filter(x => x.by === m.id).length >= 20) bad("You have 20 pitches waiting. Wait for a reply first.");
+          if (!m && db.pitches.filter(x => !x.by).length >= 100) bad("The pitch box is full for visitors right now. Please try again later.");
+          if (db.pitches.some(x => x.title === title && x.text === text)) bad("This pitch was already sent");
+          db.pitches.push({ id: id8(), by: m ? m.id : "", ...(m ? {} : { name: gName, email: gEmail }), sec, kind, title, text, status: "pending", note: "", ts: Date.now() });
+          const who = m ? `${m.name} (@${m.handle})` : `${gName} (visitor)`, whoH = m ? `<b>${esc(m.name)}</b> (@${esc(m.handle)})` : `<b>${esc(gName)}</b> (visitor)`;
+          db.users.filter(u => canReviewPitch(db, u.id) && (!m || u.id !== m.id) && u.email).forEach(rv => mails.push(() => sendMail(rv.email, "Times: new pitch",
+            `${who} sent a pitch: "${title}".\n\nOpen the Tangerine Times and tap Pitch box.`,
+            `<p>${whoH} sent a pitch: <b>${esc(title)}</b>.</p><p>Open the Tangerine Times and tap Pitch box.</p>`)));
         }
         break;
       }
@@ -1231,7 +1254,7 @@ export default async function handler(req, res) {
         if (!canReviewPitch(db, m.id)) bad("Only publishers and editors can send a pitch back");
         const p = db.pitches.find(x => x.id === d.id) || bad("Pitch not found");
         p.status = "returned"; p.note = clip(d.note, 500);
-        const au = U(db, p.by);
+        const au = U(db, p.by) || (p.email ? { email: p.email } : null);
         if (au && au.email) mails.push(() => sendMail(au.email, "Your Times pitch was sent back",
           `"${p.title}" was sent back to you.${p.note ? "\n\nNote: " + p.note : ""}\n\nOpen the Tangerine Times, tap Pitch box, edit it and send it again.`,
           "<p>" + esc(`"${p.title}" was sent back to you.` + (p.note ? "\n\nNote: " + p.note : "")).replace(/\n/g, "<br>") + "</p>"));
@@ -1239,10 +1262,54 @@ export default async function handler(req, res) {
       }
       case "pitchdel": {
         const m = me(), p = db.pitches.find(x => x.id === d.id) || bad("Pitch not found");
-        if (p.by !== m.id && !canReviewPitch(db, m.id)) bad("Not allowed");
+        if ((!p.by || p.by !== m.id) && !canReviewPitch(db, m.id)) bad("Not allowed");
         db.pitches = db.pitches.filter(x => x !== p);
         break;
       }
+
+      /* ---- Submission box (Times): finished pieces from non-team members, no cover photo. On/off by the lead admin. ---- */
+      case "submission": {
+        const m = me();
+        if (!canSubmit(db, m.id)) bad("Submissions are closed right now, or reserved for non-team members");
+        const sec = TSEC.includes(d.sec) ? d.sec : bad("Pick a section");
+        const kind = TKINDS.includes(d.kind) ? d.kind : bad("Pick a type");
+        const title = clip(d.title, 140), text = clip(d.text, 20000), refs = clip(d.refs, 3000);
+        if (!title) bad("Add a headline first");
+        if (!text) bad("Write your piece first");
+        const reviewer = canReviewSub(db, m.id);
+        if (d.id) {
+          const p = db.subs.find(x => x.id === d.id) || bad("Submission not found");
+          if (p.by !== m.id && !reviewer) bad("You can only edit your own submissions");
+          Object.assign(p, { sec, kind, title, text, refs, edited: true });
+          if (p.by === m.id && p.status === "returned") { p.status = "pending"; p.note = ""; }
+        } else {
+          if (db.subs.length >= 300) bad("The submission box is full. Ask a publisher to clear old ones.");
+          if (db.subs.filter(x => x.by === m.id).length >= 20) bad("You have 20 submissions waiting. Wait for a reply first.");
+          db.subs.push({ id: id8(), by: m.id, sec, kind, title, text, refs, status: "pending", note: "", ts: Date.now() });
+          db.users.filter(u => canReviewSub(db, u.id) && u.id !== m.id && u.email).forEach(rv => mails.push(() => sendMail(rv.email, "Times: new submission",
+            `${m.name} (@${m.handle}) sent a submission: "${title}".\n\nOpen the Tangerine Times and tap Submissions.`,
+            `<p><b>${esc(m.name)}</b> (@${esc(m.handle)}) sent a submission: <b>${esc(title)}</b>.</p><p>Open the Tangerine Times and tap Submissions.</p>`)));
+        }
+        break;
+      }
+      case "subback": {
+        const m = me();
+        if (!canReviewSub(db, m.id)) bad("Only publishers and editors can send a submission back");
+        const p = db.subs.find(x => x.id === d.id) || bad("Submission not found");
+        p.status = "returned"; p.note = clip(d.note, 500);
+        const au = U(db, p.by);
+        if (au && au.email) mails.push(() => sendMail(au.email, "Your Times submission was sent back",
+          `"${p.title}" was sent back to you.${p.note ? "\n\nNote: " + p.note : ""}\n\nOpen the Tangerine Times, tap My submissions, edit it and send it again.`,
+          "<p>" + esc(`"${p.title}" was sent back to you.` + (p.note ? "\n\nNote: " + p.note : "")).replace(/\n/g, "<br>") + "</p>"));
+        break;
+      }
+      case "subdel": {
+        const m = me(), p = db.subs.find(x => x.id === d.id) || bad("Submission not found");
+        if (p.by !== m.id && !canReviewSub(db, m.id)) bad("Not allowed");
+        db.subs = db.subs.filter(x => x !== p);
+        break;
+      }
+
       case "setjoinoff": {
         if (!isOwner()) bad("Lead admin only");
         /* CHANGED: "team" added (turns The Team section on the Times pages off and on) */
@@ -1251,8 +1318,13 @@ export default async function handler(req, res) {
         db.joinOff[d.where] = !!d.off;
         break;
       }
+      case "setsubopen": {
+        if (!canReviewPitch(db, uid)) bad("Only publishers, editors and admins can do this");
+        db.subOpen = !!d.on;
+        break;
+      }
       case "setpitchopen": {
-        if (!isOwner()) bad("Lead admin only");
+        if (!canReviewPitch(db, uid)) bad("Only publishers, editors and admins can do this");
         db.pitchOpen = !!d.on;
         break;
       }
