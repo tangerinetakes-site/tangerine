@@ -275,6 +275,7 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .rte a{color:inherit;text-decoration:underline}
 #tg a.link{color:inherit;font-weight:inherit;text-decoration:underline;display:inline;gap:0}
 #tg a.link:visited,#tg a.link:hover,#tg a.link:active,#tg .rte a:visited,#tg .rte a:hover{color:inherit}
+#tg .nt{font-style:italic;font-size:.86em;color:var(--mut);text-decoration:underline dotted;text-underline-offset:3px}
 #tg .hw{border-radius:4px;padding:0 3px;cursor:pointer;background:var(--ink);color:transparent;user-select:none}
 #tg .hw *{color:inherit!important}
 #tg .hw.on{background:var(--os);color:inherit;user-select:auto}
@@ -587,13 +588,13 @@ function actions(p,full){const u=me(),liked=u&&p.likedBy.includes(u.id);
  return `<div class="actions"><button class="act" data-a="like" data-id="${p.id}" aria-label="Like" aria-pressed="${!!liked}"><span class="tl${liked?'':' off'}" aria-hidden="true">🍊</span> ${p.likedBy.length}</button> <button class="act" data-a="open" data-id="${p.id}" aria-label="Comments">💬 ${p.comments.length}</button><button class="act" data-a="share" data-id="${p.id}" aria-label="Copy link to share">🔗</button></div>${full?likersPanel(p):''}`}
 const lk=t=>esc(t).replace(/@([a-z0-9_]{3,20})/gi,(m,h)=>{const u=db.profiles.find(x=>x.handle===h.toLowerCase());return u?`<button class="link" data-a="profile" data-id="${u.id}">@${esc(u.handle)}</button>`:m});
 /* Writing boxes work like Word. Bold, italic, underline and strikethrough are saved as hidden [b] [i] [u] [s] tags. Links are saved as [text](https://...). Only http(s) links are shown as links. */
-const fmt=s=>{const op={b:0,i:0,u:0,s:0,h:0},st=[],ot=t=>t==='h'?'<span class="hw" role="button" tabindex="0" title="Tap to show">':'<'+t+'>',ct=t=>t==='h'?'</span>':'</'+t+'>';s=s.replace(/\[(\/?)([biush])\]/g,(m,c,t)=>{if(!c){op[t]++;st.push(t);return ot(t)}if(!op[t])return '';op[t]--;const k=st.lastIndexOf(t);if(k>=0)st.splice(k,1);return ct(t)});return s+st.reverse().map(ct).join('')};
+const fmt=s=>{const op={b:0,i:0,u:0,s:0,h:0,n:0},st=[],ot=t=>t==='h'?'<span class="hw" role="button" tabindex="0" title="Tap to show">':t==='n'?'<span class="nt">':'<'+t+'>',ct=t=>t==='h'||t==='n'?'</span>':'</'+t+'>';s=s.replace(/\[(\/?)([biushn])\]/g,(m,c,t)=>{if(!c){op[t]++;st.push(t);return ot(t)}if(!op[t])return '';op[t]--;const k=st.lastIndexOf(t);if(k>=0)st.splice(k,1);return ct(t)});return s+st.reverse().map(ct).join('')};
 const lkx=t=>{const L=[];t=String(t==null?'':t).replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)]{1,500})\)/g,(m,x,u)=>{L.push([x,u]);return '\u0001'+(L.length-1)+'\u0002'});
  return fmt(lk(t)).replace(/\u0001(\d+)\u0002/g,(m,i)=>{const q=L[+i];return `<a class="link" href="${esc(q[1])}" target="_blank" rel="noopener noreferrer nofollow">${esc(q[0])}</a>`})};
 const staffTxt=l=>(l||[]).map(x=>x.name+(x.role?' | '+x.role:'')).join('\n');
 const staffList=l=>`<ul class="crew">${(l||[]).map(x=>{const m=String(x.name).match(/^(.*?)\s+(@[A-Za-z0-9_]{3,20})$/);return `<li><div class="crew-n">${m?`<b>${esc(m[1])}</b> <span class="crew-u">${lk(m[2])}</span>`:`<b>${lk(x.name)}</b>`}</div>${x.role?`<div class="crew-r">${esc(x.role)}</div>`:''}</li>`}).join('')}</ul>`;
-const plainLk=t=>String(t==null?'':t).replace(/\[h\]([\s\S]*?)\[\/h\]/g,(m,x)=>x.replace(/\[\/?[biush]\]/g,'').trim().split(/\s+/).map(()=>'•••').join(' ')).replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)]{1,500})\)/g,'$1').replace(/\[\/?[biush]\]/g,'');
-const fmtBar=id=>`<div class="fmt" role="toolbar" aria-label="Formatting" data-for="${id}"><button type="button" data-a="fmt" data-c="bold" data-for="${id}" title="Bold (Ctrl+B)" aria-label="Bold" aria-pressed="false"><b>B</b></button><button type="button" data-a="fmt" data-c="italic" data-for="${id}" title="Italic (Ctrl+I)" aria-label="Italic" aria-pressed="false"><i>I</i></button><button type="button" data-a="fmt" data-c="underline" data-for="${id}" title="Underline (Ctrl+U)" aria-label="Underline" aria-pressed="false"><u>U</u></button><button type="button" data-a="fmt" data-c="strikeThrough" data-for="${id}" title="Strikethrough (Ctrl+Shift+X)" aria-label="Strikethrough" aria-pressed="false"><s>S</s></button><button type="button" data-a="fmt" data-c="hide" data-for="${id}" title="Hide the selected words. Readers tap them to show" aria-label="Hide selected words" aria-pressed="false">Hide</button></div>`;
+const plainLk=t=>String(t==null?'':t).replace(/\[h\]([\s\S]*?)\[\/h\]/g,(m,x)=>x.replace(/\[\/?[biushn]\]/g,'').trim().split(/\s+/).map(()=>'•••').join(' ')).replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)]{1,500})\)/g,'$1').replace(/\[\/?[biushn]\]/g,'');
+const fmtBar=id=>`<div class="fmt" role="toolbar" aria-label="Formatting" data-for="${id}"><button type="button" data-a="fmt" data-c="bold" data-for="${id}" title="Bold (Ctrl+B)" aria-label="Bold" aria-pressed="false"><b>B</b></button><button type="button" data-a="fmt" data-c="italic" data-for="${id}" title="Italic (Ctrl+I)" aria-label="Italic" aria-pressed="false"><i>I</i></button><button type="button" data-a="fmt" data-c="underline" data-for="${id}" title="Underline (Ctrl+U)" aria-label="Underline" aria-pressed="false"><u>U</u></button><button type="button" data-a="fmt" data-c="strikeThrough" data-for="${id}" title="Strikethrough (Ctrl+Shift+X)" aria-label="Strikethrough" aria-pressed="false"><s>S</s></button><button type="button" data-a="fmt" data-c="hide" data-for="${id}" title="Hide the selected words. Readers tap them to show" aria-label="Hide selected words" aria-pressed="false">Hide</button>${/^(tt|sb)-text$/.test(id)?'<button type="button" data-a="fmt" data-c="note" data-for="'+id+'" title="Turn the selected words into a small note" aria-label="Small note" aria-pressed="false">Note</button>':''}</div>`;
 /* saved text -> what the editor shows */
 function mdToRte(md){return String(md||'').split('\n').map(line=>{const L=[];let t=line.replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)]{1,500})\)/g,(m,x,u)=>{L.push([x,u]);return '\u0001'+(L.length-1)+'\u0002'});
  t=fmt(esc(t)).replace(/\u0001(\d+)\u0002/g,(m,i)=>'<a href="'+esc(L[+i][1])+'">'+esc(L[+i][0])+'</a>');return '<div>'+(t||'<br>')+'</div>'}).join('')}
@@ -614,18 +615,25 @@ function rteToMd(root){let o='';const nl=()=>{if(o&&!o.endsWith('\n'))o+='\n'};
   if(tg==='U'||/underline/.test(td))tags+='u';
   if(tg==='S'||tg==='STRIKE'||tg==='DEL'||/line-through/.test(td))tags+='s';
   if(n.classList&&n.classList.contains('hw'))tags+='h';
+  if(n.classList&&n.classList.contains('nt'))tags+='n';
   const start=o.length;Array.from(n.childNodes).forEach(walk);
   if(tags){const inner=o.slice(start);o=o.slice(0,start)+inner.split('\n').map(x=>x.trim()?tags.split('').map(t=>'['+t+']').join('')+x+tags.split('').reverse().map(t=>'[/'+t+']').join(''):x).join('\n')}}
  Array.from(root.childNodes).forEach(walk);return o.replace(/\n+$/,'')}
 function rteSync(r){const ta=$(r.dataset.for);if(!ta)return;ta.value=rteToMd(r);r.classList.toggle('is-empty',!ta.value.trim());ta.dispatchEvent(new Event('input',{bubbles:true}))}
-function rteBar(r){const bar=app.querySelector('.fmt[data-for="'+r.dataset.for+'"]');if(!bar)return;bar.querySelectorAll('button').forEach(b=>{let on=false;if(b.dataset.c==='hide')on=!!hwIn(r);else try{on=document.queryCommandState(b.dataset.c)}catch(e){}b.setAttribute('aria-pressed',on?'true':'false')})}
+function rteBar(r){const bar=app.querySelector('.fmt[data-for="'+r.dataset.for+'"]');if(!bar)return;bar.querySelectorAll('button').forEach(b=>{let on=false;if(b.dataset.c==='hide')on=!!hwIn(r);else if(b.dataset.c==='note')on=!!ntIn(r);else try{on=document.queryCommandState(b.dataset.c)}catch(e){}b.setAttribute('aria-pressed',on?'true':'false')})}
 function hwIn(r){const sl=getSelection();if(!sl.rangeCount)return null;let n=sl.anchorNode;if(!n||!r.contains(n))return null;n=n.nodeType===3?n.parentNode:n;return n.closest&&n.closest('.hw')&&r.contains(n.closest('.hw'))?n.closest('.hw'):null}
 function rteHide(r){const sl=getSelection();if(!sl.rangeCount||!r.contains(sl.anchorNode)){toast('Select the words to hide first');return}
  const ex=hwIn(r);if(ex){const f=document.createDocumentFragment();while(ex.firstChild)f.appendChild(ex.firstChild);ex.replaceWith(f);return}
  if(sl.isCollapsed){toast('Select the words to hide first');return}
  const rg=sl.getRangeAt(0),sp=document.createElement('span');sp.className='hw';sp.appendChild(rg.extractContents());rg.insertNode(sp);
  sl.removeAllRanges();const nr=document.createRange();nr.selectNodeContents(sp);sl.addRange(nr)}
-function rteCmd(id,c){const r=app.querySelector('.rte[data-for="'+id+'"]');if(!r)return;r.focus();if(c==='hide'){rteHide(r);rteSync(r);rteBar(r);return}document.execCommand(c,false,null);rteSync(r);rteBar(r)}
+function ntIn(r){const sl=getSelection();if(!sl.rangeCount)return null;let n=sl.anchorNode;if(!n||!r.contains(n))return null;n=n.nodeType===3?n.parentNode:n;return n.closest&&n.closest('.nt')&&r.contains(n.closest('.nt'))?n.closest('.nt'):null}
+function rteNote(r){const sl=getSelection();if(!sl.rangeCount||!r.contains(sl.anchorNode)){toast('Select the words to make a note first');return}
+ const ex=ntIn(r);if(ex){const f=document.createDocumentFragment();while(ex.firstChild)f.appendChild(ex.firstChild);ex.replaceWith(f);return}
+ if(sl.isCollapsed){toast('Select the words to make a note first');return}
+ const rg=sl.getRangeAt(0),sp=document.createElement('span');sp.className='nt';sp.appendChild(rg.extractContents());rg.insertNode(sp);
+ sl.removeAllRanges();const nr=document.createRange();nr.selectNodeContents(sp);sl.addRange(nr)}
+function rteCmd(id,c){const r=app.querySelector('.rte[data-for="'+id+'"]');if(!r)return;r.focus();if(c==='hide'){rteHide(r);rteSync(r);rteBar(r);return}if(c==='note'){rteNote(r);rteSync(r);rteBar(r);return}document.execCommand(c,false,null);rteSync(r);rteBar(r)}
 function initRte(){try{document.execCommand('defaultParagraphSeparator',false,'div')}catch(e){}
  app.querySelectorAll('textarea[data-lk]').forEach(ta=>{if(ta.nextElementSibling&&ta.nextElementSibling.classList.contains('rte'))return;
   const r=document.createElement('div');r.className='rte'+(ta.classList.contains('write')?' big':'');r.contentEditable='true';r.setAttribute('role','textbox');r.setAttribute('aria-multiline','true');r.dataset.for=ta.id;r.dataset.ph=ta.getAttribute('placeholder')||'';
@@ -1343,7 +1351,7 @@ function ttForm(){const w=timesWrite,wr=tRole('writer'),ar=tRole('artist'),pb=[.
  ${crField('cpub')}
  ${crField('ops')}
  ${!wr.length||!ar.length?'<p class="hint">Writers and artists show up in these lists once an admin adds them under Times team (bottom of the Latest page).</p>':''}
- <label for="tt-text">Content</label><p class="hint" style="margin:0 0 6px">Leave a blank line between paragraphs. Start a line with <b>##</b> for a heading, <b>-</b> for a bullet, <b>1.</b> for a numbered list, or <b>&gt;</b> for a pull quote.</p>${fmtBar('tt-text')}<textarea id="tt-text" data-lk maxlength="20000" style="min-height:340px">${esc(w.text||'')}</textarea>
+ <label for="tt-text">Content</label><p class="hint" style="margin:0 0 6px">Leave a blank line between paragraphs. Start a line with <b>##</b> for a heading, <b>-</b> for a bullet, <b>1.</b> for a numbered list, or <b>&gt;</b> for a pull quote. To add a small note, select the words and tap <b>Note</b>.</p>${fmtBar('tt-text')}<textarea id="tt-text" data-lk maxlength="20000" style="min-height:340px">${esc(w.text||'')}</textarea>
  <label for="tt-refs">References (optional)</label>${fmtBar('tt-refs')}<textarea id="tt-refs" data-lk maxlength="3000" style="min-height:110px" placeholder="One source per line. For example: Author, Title, Year, or a link.">${esc(w.refs||'')}</textarea><p class="hint">Shows in small text at the end of the piece, as a numbered list. One reference per line.</p>
  <div class="actions"><button class="btn" data-a="ttsave">${w.id&&!w.draft?'Save changes':'Publish'}</button>${!w.id||w.draft?`<button class="btn ghost" data-a="ttdraft">Save draft</button>`:''}<button class="btn ghost" data-a="ttcancel">Cancel</button></div><p class="hint">Drafts are only visible to publishers and admins.</p></section>`}
 /* ---- Tiny QR code maker for the Member ID back ---- */
