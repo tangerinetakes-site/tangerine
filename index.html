@@ -221,8 +221,27 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .tt-soon{padding:4px 0 24px}
 #tg .tt-soon h2{font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-weight:900;font-size:clamp(1.9rem,6vw,2.9rem);letter-spacing:-.01em;line-height:1.05;color:var(--ink);margin:0 0 16px;max-width:20ch}
 #tg .tt-soon p{max-width:58ch;font-size:1.05rem}
+#tg .tt-lat{margin:0 0 30px}
+#tg .tt-lat .tt-sh{margin-top:0}
+#tg .tt-top{display:grid;grid-template-columns:1.7fr 1fr;gap:22px}
+#tg .tt-top.one{grid-template-columns:minmax(0,1fr)}
+#tg .tt-lead .tt-img,#tg .tt-lead .tt-lph{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px}
+#tg .tt-lead .tt-lph{background:linear-gradient(135deg,#FF8A00,#C2500A)}
+#tg .tt-lead .tt-imgb{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}
+#tg .tt-kick{font-size:.72rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--od)}
+#tg .tt-lead .tt-kick{margin-top:12px}
+#tg .tt-lead h3{font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-weight:900;font-size:clamp(1.7rem,5vw,2.4rem);line-height:1.05;letter-spacing:-.01em;margin:10px 0 8px}
+#tg .tt-lead .tt-ex{margin:0 0 8px}
+#tg .tt-side{border-left:2px solid var(--line);padding-left:20px;display:flex;flex-direction:column;gap:16px}
+#tg .tt-sd{padding-bottom:16px;border-bottom:1px solid var(--line)}
+#tg .tt-sd:last-child{border:0;padding-bottom:0}
+#tg .tt-sd h4{font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-weight:900;font-size:1.15rem;line-height:1.1;margin:4px 0}
+#tg .tt-lead h3 button,#tg .tt-sd h4 button{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--ink);text-align:left;cursor:pointer;box-shadow:none}
+#tg .tt-lead h3 button:hover,#tg .tt-sd h4 button:hover{text-decoration:underline;text-decoration-color:var(--o);text-decoration-thickness:3px;text-underline-offset:4px}
+@media(max-width:620px){#tg .tt-top{grid-template-columns:minmax(0,1fr)}#tg .tt-side{border:0;padding:0}}
 #tg .tt-kinds{margin:6px 0 10px}
-#tg .tt-kind{margin:0 0 28px}
+#tg .tt-kind{margin:0 0 24px;padding-bottom:24px;border-bottom:1px solid var(--line)}
+#tg .tt-kind:last-child{margin-bottom:0;padding-bottom:0;border-bottom:0}
 #tg .tt-kind h3.tt-kh{font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-weight:900;font-size:1.3rem;margin:0 0 12px;color:var(--ink)}
 #tg .tt-kr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 #tg .tt-kc .tt-img,#tg .tt-kc .tt-kph{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px}
@@ -1164,6 +1183,11 @@ const ttSib=p=>{const L=ttSorted(p),i=L.findIndex(x=>x.id===p.id);if(i<0)return'
  return `<nav class="tt-pnav" aria-label="More from ${esc(ttLabel(p.sec))}">${b(nw,'← Newer','n')}${b(od,'Older →','o')}</nav>`};
 const ttMore=p=>{const L=ttSorted(p),i=L.findIndex(x=>x.id===p.id),skip=[p.id,(L[i-1]||{}).id,(L[i+1]||{}).id],R=L.filter(x=>!skip.includes(x.id)).slice(0,3);if(!R.length)return'';
  return `<section class="tt-moresec"><h2 class="tt-sh">More in ${esc(ttLabel(p.sec))}</h2>${R.map(ttRow).join('')}<button type="button" class="link" data-a="timestab" data-s="${p.sec}">See all in ${esc(ttLabel(p.sec))} →</button></section>`};
+/* Latest: newest piece large on the left, next ones stacked on the right (up to 6 total, no carousel) */
+const ttLatest=list=>{const l=list.slice(0,6);if(!l.length)return'';const p=l[0],r=l.slice(1);
+ const lead=`<article class="tt-lead"><button class="tt-imgb" data-a="tpost" data-id="${p.id}" aria-label="Read ${esc(p.title)}">${p.img?`<img class="tt-img" src="/api?img=${p.img}" alt="">`:'<span class="tt-lph"></span>'}</button><div class="tt-kick">Newest</div><h3><button data-a="tpost" data-id="${p.id}">${esc(p.title)}</button></h3><p class="tt-ex">${esc(ttTwo(p.text))}</p>${ttCredits(p)}</article>`;
+ const side=r.length?`<aside class="tt-side" aria-label="More new pieces">${r.map(q=>`<div class="tt-sd"><div class="tt-kick">${esc(q.kind||ttLabel(q.sec))}</div><h4><button data-a="tpost" data-id="${q.id}">${esc(q.title)}</button></h4>${ttCredits(q)}</div>`).join('')}</aside>`:'';
+ return `<section class="tt-lat" aria-label="Latest pieces"><h2 class="tt-sh">Latest</h2><div class="tt-top${r.length?'':' one'}">${lead}${side}</div></section>`};
 const TT_KPL={Article:'Articles',Analysis:'Analysis',Explainer:'Explainers',Listicle:'Listicles',Review:'Reviews',Essay:'Essays',Recommendation:'Recommendations'};
 /* One row per piece type, newest first. A type with nothing published gets no row. */
 const ttKinds=tp=>{const h=TT_KINDS.map(k=>{const l=tp.filter(x=>x.kind===k).sort((a,b)=>b.ts-a.ts).slice(0,3);if(!l.length)return'';
@@ -1614,7 +1638,7 @@ function timesView(){
  else if(s==='about')body=`<section class="tt-soon"><h2>About the Times</h2>${timesParas(T.about)}</section>${ttTeams(T,adm,false)}${tools}${join}${editBtn}`;
  else{const list=s==='latest'?tp:tp.filter(x=>s==='magazine'?(x.sec==='magazine'||!!x.issue):x.sec===s);
   const dr=can?allT.filter(x=>x.draft&&(s==='latest'||(s==='magazine'?(x.sec==='magazine'||!!x.issue):x.sec===s))):[],drb=dr.length?`<section class="tt-soon" style="margin:0 0 22px"><h3>Drafts (${dr.length})</h3>${dr.map(ttDraftRow).join('')}</section>`:'';
-  if(list.length)body=writeBtn+drb+(s==='latest'?ttHero(tp)+ttFeatured(tp,can)+ttPage(tp.slice(5),'More recent')+ttKinds(tp)+ttTeams(T,adm,true)+tools+join+editBtn:ttPage(list,'')+tools+join);
+  if(list.length)body=writeBtn+drb+(s==='latest'?ttLatest(tp)+ttFeatured(tp,can)+ttPage(tp.slice(6),'More recent')+ttKinds(tp)+ttTeams(T,adm,true)+tools+join+editBtn:ttPage(list,'')+tools+join);
   else if(s==='latest')body=writeBtn+drb+`<section class="tt-soon"><h2>${esc(T.head)}</h2>${timesParas(T.body)}</section>${ttTeams(T,adm,true)}${tools}${join}${editBtn}`;
   else body=writeBtn+drb+(s==='magazine'&&(db.flipbooks||[]).length?'':`<section class="tt-soon"><h2>${esc(ttLabel(s))} is coming soon.</h2><p>Nothing has been published here yet.</p></section>`)+tools+join}
  if(s==='magazine'&&!pst&&!fbFind())body=issueBox()+fbShelf()+body;
