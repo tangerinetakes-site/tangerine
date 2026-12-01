@@ -1151,12 +1151,13 @@ const ttArticle=p=>`<article class="tt-art"><button class="link" data-a="timesta
 const ttPrevHtml=()=>{const w=timesWrite||{};return w.data?`<img class="tt-img" src="${w.data}" alt="Photo preview">`:w.img?`<img class="tt-img" src="/api?img=${esc(w.img)}" alt="Current photo">`:'<div class="tt-ph">No photo yet (16:9)</div>'};
 function ttPrev(){const e=$('tt-prev');if(e)e.innerHTML=ttPrevHtml()}
 function photoCrop(f,cb){if(!f)return;if(!/^image\//.test(f.type)){toast('Choose an image file');return}
+ if(f.size>20*1048576){toast('That image is over 20 MB. Choose a smaller one.');return}
  const url=URL.createObjectURL(f),im=new Image();
  im.onload=()=>{const W=1280,H=720,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),r=im.width/im.height,t=W/H;let sw=im.width,sh=im.height,sx=0,sy=0;
   if(r>t){sw=im.height*t;sx=(im.width-sw)/2}else{sh=im.width/t;sy=(im.height-sh)/2}
   x.drawImage(im,sx,sy,sw,sh,0,0,W,H);URL.revokeObjectURL(url);
-  let q=.85,d=c.toDataURL('image/jpeg',q);while(d.length>600000&&q>.4){q-=.1;d=c.toDataURL('image/jpeg',q)}
-  if(d.length>600000){toast('That photo is too big, try a smaller one');return}
+  let q=.85,d=c.toDataURL('image/jpeg',q);while(d.length>COVER_CAP&&q>.3){q-=.08;d=c.toDataURL('image/jpeg',q)}
+  if(d.length>COVER_CAP){toast('That photo is too detailed to fit under 300 KB. Try a simpler one.');return}
   cb(d)};
  im.onerror=()=>{URL.revokeObjectURL(url);toast('Could not read that photo')};im.src=url}
 function ttPickImg(f){if(!timesWrite)return;photoCrop(f,d=>{if(timesWrite){timesWrite.img='';timesWrite.data=d;ttPrev()}})}
@@ -1170,7 +1171,7 @@ function fpPickImg(f){if(!fpPh)return;photoCrop(f,d=>{if(fpPh){fpPh.img='';fpPh.
 app.addEventListener('change',e=>{if(e.target.id==='tt-file'){ttPickImg(e.target.files&&e.target.files[0]);e.target.value=''}else if(e.target.id==='fp-file'){fpPickImg(e.target.files&&e.target.files[0]);e.target.value=''}});
 
 /* ---------- Flipbook (Times): reader + page uploader ---------- */
-const FB_MAX=30,FB_W=1200,FB_H=1600,FB_CAP=680000; /* 3:4 pages, 1200 x 1600, JPEG under ~510 KB each */
+const FB_MAX=30,FB_W=1200,FB_H=1600,FB_CAP=546000,COVER_CAP=410000; /* 3:4 pages, 1200 x 1600, JPEG under ~510 KB each */
 let fbWrite=null,fbS=null,fbMode='auto',fbBusy=false,fbLibP=null,fbDrag=null;
 const fbHtml=p=>`<div class="fb" id="fb" data-pid="${p.id}"><div class="fb-stage" id="fb-stage" aria-label="Flipbook: drag a page, tap the left or right side, or use the arrow keys"><div class="fb-book" id="fb-book"></div></div><div class="fb-nav"><button type="button" class="btn ghost" id="fb-prev" aria-label="Previous page">← Back</button><span class="fb-count" id="fb-count" aria-live="polite"></span><button type="button" class="btn ghost" id="fb-next" aria-label="Next page">Next →</button><button type="button" class="btn ghost" id="fb-mode">View: Auto</button><button type="button" class="btn ghost" id="fb-fs">Fullscreen</button></div></div>`;
 function fbInit(){const el=$('fb');if(!el){fbS=null;return}
@@ -1228,14 +1229,14 @@ document.addEventListener('fullscreenchange',()=>{if(fbS&&$('fb'))setTimeout(fbB
 
 /* --- composer: pick a PDF or images, turn them into 4:5 JPEG pages in the browser --- */
 const fbPost=async(a,d)=>{try{const r=await fetch('/api',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+TOKEN},body:JSON.stringify({a,d})});return await r.json()}catch(e){return{error:'Network problem, try again'}}};
-const fbForm=()=>`<label for="fb-file">Pages (a PDF or several images)</label><input type="file" id="fb-file" accept="application/pdf,image/*" multiple><p class="hint">Up to ${FB_MAX} pages. Best shape is 3:4 portrait (for example 1200 × 1600 px). Pages in another shape are fitted inside a 3:4 page with white edges. A PDF can be up to 50 MB and is read on your device, so the PDF itself is not uploaded. Text in a PDF becomes part of the picture, so readers cannot select it. Drag pages or use the arrows to reorder.</p><p class="hint" id="fb-status" aria-live="polite"></p><div class="fbg" id="fb-grid">${fbGridHtml()}</div>`;
+const fbForm=()=>`<label for="fb-file">Pages (a PDF or several images)</label><input type="file" id="fb-file" accept="application/pdf,image/*" multiple><p class="hint">Up to ${FB_MAX} pages, and each page is shrunk to fit under 400 KB. Best shape is 3:4 portrait (for example 1200 × 1600 px). Pages in another shape are fitted inside a 3:4 page with white edges. A PDF can be up to 50 MB and is read on your device, so the PDF itself is not uploaded. Text in a PDF becomes part of the picture, so readers cannot select it. Drag pages or use the arrows to reorder.</p><p class="hint" id="fb-status" aria-live="polite"></p><div class="fbg" id="fb-grid">${fbGridHtml()}</div>`;
 const fbGridHtml=()=>{const L=(fbWrite&&fbWrite.pages)||[];return L.length?L.map((x,i)=>`<div class="fbg-i" draggable="true" data-i="${i}"><img src="${x.data||'/api?img='+x.id}" alt="Page ${i+1}"><span class="fbg-n">${i+1}</span><div class="fbg-b"><button type="button" data-a="fbleft" data-i="${i}" aria-label="Move page ${i+1} earlier">←</button><button type="button" data-a="fbrm" data-i="${i}" aria-label="Remove page ${i+1}">✕</button><button type="button" data-a="fbright" data-i="${i}" aria-label="Move page ${i+1} later">→</button></div></div>`).join(''):'<p class="hint">No pages yet.</p>'};
 function fbGrid(){const e=$('fb-grid');if(e)e.innerHTML=fbGridHtml();const c=$('fb-status');if(c&&!fbBusy){const n=((fbWrite&&fbWrite.pages)||[]).length;c.textContent=n?n+' of '+FB_MAX+' pages':''}}
 function fbLib(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);if(fbLibP)return fbLibP;
  return fbLibP=new Promise((ok,no)=>{const V='3.11.174',s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/'+V+'/pdf.min.js';
   s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/'+V+'/pdf.worker.min.js';ok(pdfjsLib)};
   s.onerror=()=>{fbLibP=null;no(new Error('lib'))};document.head.appendChild(s)})}
-function fbJpeg(c){let q=.85,d=c.toDataURL('image/jpeg',q);while(d.length>FB_CAP&&q>.5){q-=.07;d=c.toDataURL('image/jpeg',q)}return d.length>FB_CAP?'':d}
+function fbJpeg(c){let q=.85,d=c.toDataURL('image/jpeg',q);while(d.length>FB_CAP&&q>.35){q-=.07;d=c.toDataURL('image/jpeg',q)}return d.length>FB_CAP?'':d}
 function fbBlank(){const c=document.createElement('canvas');c.width=FB_W;c.height=FB_H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,FB_W,FB_H);return c}
 function fbImg(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();
  im.onload=()=>{const c=fbBlank(),x=c.getContext('2d'),sc=Math.min(FB_W/im.width,FB_H/im.height),w=im.width*sc,h=im.height*sc;x.imageSmoothingQuality='high';x.drawImage(im,(FB_W-w)/2,(FB_H-h)/2,w,h);URL.revokeObjectURL(u);ok(c)};
@@ -1252,10 +1253,11 @@ async function fbAdd(files){const w=fbWrite;if(!w||!files.length||fbBusy)return;
    if(pdf.numPages>FB_MAX){toast('That PDF has '+pdf.numPages+' pages. The limit is '+FB_MAX+'.');pdf.destroy();continue}
    if(w.pages.length+pdf.numPages>FB_MAX){toast('A flipbook can have up to '+FB_MAX+' pages');pdf.destroy();continue}
    for(let i=1;i<=pdf.numPages;i++){say('Preparing page '+i+' of '+pdf.numPages+'...');const d=fbJpeg(await fbPdfPage(await pdf.getPage(i)));
-    if(!d){toast('Page '+i+' is too detailed to fit. Try exporting the PDF at a lower quality.');continue}w.pages.push({id:'',data:d});fbGrid()}
+    if(!d){toast('Page '+i+' is too detailed to fit under 400 KB. Try exporting the PDF at a lower quality.');continue}w.pages.push({id:'',data:d});fbGrid()}
    pdf.destroy()}
   else if(/^image\//.test(f.type)){if(w.pages.length>=FB_MAX){toast('A flipbook can have up to '+FB_MAX+' pages');break}
-   say('Preparing '+f.name+'...');const d=fbJpeg(await fbImg(f));if(!d){toast(f.name+' is too detailed to fit');continue}w.pages.push({id:'',data:d});fbGrid()}
+   if(f.size>20*1048576){toast(f.name+' is over 20 MB. Choose a smaller one.');continue}
+   say('Preparing '+f.name+'...');const d=fbJpeg(await fbImg(f));if(!d){toast(f.name+' is too detailed to fit under 400 KB');continue}w.pages.push({id:'',data:d});fbGrid()}
   else toast('Skipped '+f.name+'. Choose a PDF or images.')}}
  catch(e){toast('Could not read that file')}
  fbBusy=false;say('');fbGrid()}
@@ -1330,7 +1332,7 @@ function ttForm(){const w=timesWrite,wr=tRole('writer'),ar=tRole('artist'),pb=[.
  <label for="tt-kind">Type</label><select id="tt-kind">${TT_KINDS.map(k=>`<option${k===(w.kind||'Article')?' selected':''}>${k}</option>`).join('')}</select>
  <label for="tt-file">Photo (16:9, optional)</label><div id="tt-prev">${ttPrevHtml()}</div>
  <div class="actions"><input type="file" id="tt-file" accept="image/*"><button class="link" data-a="ttnophoto">Remove photo</button></div>
- <p class="hint">Any photo works. It is cropped to 16:9 from the center.</p>
+ <p class="hint">Any photo works (up to 20 MB). It is cropped to 16:9 from the center and shrunk to fit under 300 KB.</p>
  <label for="tt-title">Headline</label><input id="tt-title" maxlength="140" value="${esc(w.title||'')}">
  <label for="tt-issue">Issue</label><select id="tt-issue">${ISS(w.issue)}</select>
  ${crField('by')}
