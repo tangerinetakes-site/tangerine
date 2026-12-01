@@ -205,6 +205,7 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .tt-mast h1{font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-weight:900;font-size:clamp(2.5rem,10vw,4.8rem);letter-spacing:-.02em;line-height:.95;margin:20px 0 10px;color:#3A2210}
 #tg .tt-mast p{margin:0;max-width:42ch;font-weight:500}
 #tg .tt-mast>.tt-fl{opacity:.9}
+#tg .tt-nw{margin:0 0 28px}#tg .tt-nw .tt-nav{margin:0}
 #tg .tt-nav{position:relative;display:flex;gap:2px 22px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:0 0 28px;background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
 #tg .tt-nav::-webkit-scrollbar{display:none}
 #tg .tt-nav button:focus-visible{outline-offset:-3px}
@@ -493,6 +494,8 @@ const followers=u=>db.profiles.filter(x=>(x.following||[]).includes(u.id)).lengt
 const fbtn=u=>{const m=me();if(!m||m.id===u.id)return'';const f=(m.following||[]).includes(u.id);return `<button class="btn ${f?'ghost':''}" data-a="follow" data-id="${u.id}">${f?'Unfollow':'Follow'}</button>`};
 function go(v,keep){view=v;menuOpen='';try{const u=pathOf(v);if(keep){u?history.replaceState({v},'',u):history.replaceState({v},'')}else{u?history.pushState({v},'',u):history.pushState({v},'')}}catch(e){}if(!keep&&v.n!=='times'){app.classList.remove('vin');void app.offsetWidth;app.classList.add('vin');clearTimeout(go.t);go.t=setTimeout(()=>app.classList.remove('vin'),650)}render();if(!keep){const t=document.getElementById('tg');t.scrollIntoView&&t.scrollIntoView()}}
 
+let ttNavSeen=false;try{ttNavSeen=localStorage.getItem('tt-nav-swiped')==='1'}catch(e){}
+['touchstart','wheel','pointerdown'].forEach(ev=>app.addEventListener(ev,e=>{if(ttNavSeen||!e.target.closest||!e.target.closest('.tt-nav'))return;ttNavSeen=true;try{localStorage.setItem('tt-nav-swiped','1')}catch(x){}const w=app.querySelector('.tt-nw');if(w)w.classList.add('sc')},{passive:true}));
 let barNudged=false,barSeen=false;try{barSeen=localStorage.getItem('tt-swiped')==='1'}catch(e){}
 ['touchstart','wheel','pointerdown'].forEach(ev=>app.addEventListener(ev,e=>{if(barSeen||!e.target.closest||!e.target.closest('.barrow'))return;barSeen=true;try{localStorage.setItem('tt-swiped','1')}catch(x){}const w=app.querySelector('.barwrap');if(w)w.classList.add('sc')},{passive:true}));
 function nudgeBar(){if(barNudged||barSeen)return;const r=app.querySelector('.barrow');if(!r||r.scrollWidth<=r.clientWidth+4)return;barNudged=true;setTimeout(()=>{try{r.scrollTo({left:80,behavior:'smooth'});setTimeout(()=>r.scrollTo({left:0,behavior:'smooth'}),750)}catch(e){}},600)}
@@ -501,7 +504,7 @@ function bar(){const u=me();
   const on=n=>view&&view.n===n?' on" aria-current="page':'';
   const nav=`<button class="btn ghost${on('feed')}" data-a="feed">Home</button>`;
   const COMM=['lists','list','listform','swaps','takes','fresh','meets','guesses'];   const lists=`<button class="btn ghost${view&&COMM.includes(view.n)?' on" aria-current="page':''}" data-a="lists">Community</button><button class="btn ghost${on('features')}" data-a="features">Feature Picks🧺</button><button class="btn ghost${on('times')}" data-a="times">The Times📰</button>`;
-  const searchBtn=`<button class="btn ghost${me()?' ib':''}${on('search')}" data-a="searchview" aria-label="Search" title="Search">${me()?'🔍':'🔍 Search'}</button>`;
+  const searchBtn=!u?'':`<button class="btn ghost${me()?' ib':''}${on('search')}" data-a="searchview" aria-label="Search" title="Search">${me()?'🔍':'🔍 Search'}</button>`;
   const badge=n=>n?`<span class="bd">${n}</span>`:'';
   const swipeHint='<span class="swipe" aria-hidden="true">Swipe ›</span>',wrapO=`<div class="barwrap${barSeen?' sc':''}">`;
   return u?`<div class="bar"><div class="bartop"><button class="brand" data-a="feed" aria-label="Tangerine Takes home"><img class="blogo" src="/logo.png" alt="" width="40" height="40"><span>Tangerine Takes</span></button><div class="icons">${searchBtn}<button class="btn ghost ib${on('inbox')}" data-a="inbox" aria-label="Messages" title="Messages">✉️${badge(unread())}</button><button class="btn ghost ib${on('notes')}" data-a="notes" aria-label="Alerts" title="Alerts">🔔${badge(unreadN())}</button><button class="btn ghost ib${on('settings')}" data-a="settings" aria-label="Settings" title="Settings">⚙️</button></div></div>${wrapO}<div class="barrow"><button class="who${view&&view.n==='profile'&&view.id===u.id?' on" aria-current="page':''}" data-a="profile" data-id="${u.id}">${av(u)}${esc(u.handle)}</button>${nav}${lists}</div>${swipeHint}</div></div>`
@@ -754,14 +757,14 @@ function homePeople(){const m=me(),bl=(db.blocked||[]).map(x=>x.id),fl=m?(m.foll
  db.posts.forEach(p=>{if(p.draft)return;const x=c[p.by]||(c[p.by]={n:0,k:0});x.n++;x.k+=p.likedBy.length});
  const pool=db.profiles.filter(u=>(!m||u.id!==m.id)&&!bl.includes(u.id)&&!fl.includes(u.id)&&c[u.id]).sort((a,b)=>(c[b.id].n+c[b.id].k)-(c[a.id].n+c[a.id].k)).slice(0,10);
  return shuf(pool).slice(0,5).map(u=>({id:u.id,why:m&&(u.following||[]).includes(m.id)?'Follows you':c[u.id].n+' take'+(c[u.id].n===1?'':'s')}))}
-const homeSearch=()=>me()?'':`<div class="hd-s"><input id="h-q" type="search" aria-label="Search people, reviews or titles" placeholder="🔍 Search people, reviews or titles" autocomplete="off"></div>`;
+const homeSearch=()=>''; /* search is for logged-in members only */
 const homeDiscover=()=>{if(filter!=='All')return'';
  const live=db.posts.filter(p=>!p.draft),top=live.slice().sort((a,b)=>b.likedBy.length-a.likedBy.length||b.comments.length-a.comments.length||b.ts-a.ts).slice(0,5);
  if(!homeSug)homeSug=homePeople();
  const ppl=homeSug.map(x=>{const u=db.profiles.find(p=>p.id===x.id);return u?{u,why:x.why}:null}).filter(Boolean),m=me();
  const tp=top.length?`<section class="panel"><h2>🔥 Top posts</h2><ol class="hd-list">${top.map(p=>`<li><button type="button" class="link hd-t" data-a="open" data-id="${p.id}">${esc(p.title)}</button><div class="hint" style="margin:0">${p.media?esc(p.media)+' · ':''}by @${esc(user(p.by).handle||'')} · 🍊 ${p.likedBy.length} · 💬 ${p.comments.length}</div></li>`).join('')}</ol></section>`:'';
  const pp=ppl.length?`<section class="panel"><h2>People to find</h2><div class="hd-ppl">${ppl.map(({u,why})=>`<div class="hd-p">${av(u)}<button type="button" class="link" data-a="profile" data-id="${u.id}">${esc(u.name)}</button><div class="hint" style="margin:0">@${esc(u.handle)} · ${esc(why)}</div>${m?fbtn(u):'<button type="button" class="btn" data-a="join">Follow</button>'}</div>`).join('')}</div><button type="button" class="link" data-a="searchview">Search for more people →</button></section>`:'';
- return tp+pp};
+ return m?tp+pp:tp};
 function discoverView(){
  if(!sugCache)sugCache=suggestPeople();
  const live=db.posts.filter(p=>!p.draft);
@@ -961,7 +964,7 @@ function featForm(id){const f=id?feats().find(x=>x.id===id):null,adm=isAdmin(),e
  <div class="actions"><button class="btn" data-a="featsave" data-id="${id||''}">${ed?'Save':'Send to the editor'}</button><button class="btn ghost" data-a="features">Cancel</button></div></section>`}
 
 /* ---------- The Tangerine Times 📰 ---------- */
-const TT=[['latest','Latest'],['movies','Movies/TV'],['books','Books'],['games','Games'],['music','Music'],['culture','Culture'],['magazine','Issues'],['about','About the Times']];
+const TT=[['latest','Latest'],['movies','Movies/TV'],['books','Books'],['games','Games'],['music','Music'],['culture','Culture'],['magazine','Issues'],['about','About']];
 const TT_SEC=TT.filter(x=>x[0]!=='latest'&&x[0]!=='about');
 const TT_KINDS=['Article','Analysis','Explainer','Listicle','Review','Essay','Recommendation'];
 const TT_DEF={head:'The first edition is on its way.',body:"The Tangerine Times is our own paper: features, essays and recommendations written by our team.\n\nWe are still warming up the presses. Check back soon.",about:"The Tangerine Times is the publishing side of Tangerine Takes. Tangerine Takes is where everyone posts their own slices. The Times is where our team writes and edits longer pieces, features and picks.\n\nEvery piece is read by an editor before it goes live.",joinHead:'Join the Tangerine Tree',joinBody:'We are looking for writers, editors and creatives. Fill out our form and tell us what you would like to do.',abHead:'Peeled, sliced and shared.',abBody:'Tangerine Takes is a space to review and talk about movies, shows, books, games, music and internet culture. Rate with tangerines, write reviews and join the conversation.'};
@@ -1566,7 +1569,7 @@ const ttTeams=(T,adm,small)=>[['Editorial Team',T.ed,0],['Creatives and Publishi
 function timesView(){
  const allT=db.tposts||[],tp=allT.filter(x=>!x.draft),pst=view.pid&&allT.find(x=>x.id===view.pid),s=pst?pst.sec:(TT.some(x=>x[0]===view.s)?view.s:'latest'),t=db.times||{},adm=isLead(),can=!!db.canTimes;
  const T={head:t.head||TT_DEF.head,body:t.body||TT_DEF.body,about:t.about||TT_DEF.about,jh:t.joinHead||TT_DEF.joinHead,jb:t.joinBody||TT_DEF.joinBody,je:t.joinEmail||ABOUT_EMAIL,ah:t.abHead||TT_DEF.abHead,ab:t.abBody||TT_DEF.abBody,jl:/^https?:\/\//i.test(t.joinLink||'')?t.joinLink:'',ed:t.editorial||[],bn:bnT(t),ap:t.artpub||[],cr:(db.about&&db.about.crew)||[]};
- const mast=`<header class="tt-mast"><button class="tt-back" data-a="feed">← Back to Tangerine Takes</button><h1>The Tangerine Times</h1><p>An online publication for media, pop and internet culture, written and curated by the Tangerine Takes team.</p></header><nav class="tt-nav" aria-label="Tangerine Times sections"><span class="tt-ind" aria-hidden="true"></span>${TT.filter(x=>x[0]!=='about').map(x=>`<button data-a="timestab" data-s="${x[0]}" aria-current="${x[0]===s}">${x[1]}</button>`).join('')}</nav>`;
+ const mast=`<header class="tt-mast"><button class="tt-back" data-a="feed">← Back to Tangerine Takes</button><h1>The Tangerine Times</h1><p>An online publication for media, pop and internet culture, written and curated by the Tangerine Takes team.</p></header><div class="barwrap tt-nw${ttNavSeen?' sc':''}"><nav class="tt-nav" aria-label="Tangerine Times sections"><span class="tt-ind" aria-hidden="true"></span>${TT.map(x=>`<button data-a="timestab" data-s="${x[0]}" aria-current="${x[0]===s}">${x[1]}</button>`).join('')}</nav><span class="swipe" aria-hidden="true">Swipe ›</span></div>`;
  if(timesSub&&db.canSubmit)return mast+subForm();
  if(timesSubBox&&(db.canSubmit||db.canReviewSub))return mast+subBox();
  if(timesPitch&&db.canPitch)return mast+ptForm();
@@ -1590,7 +1593,7 @@ function timesView(){
   else body=writeBtn+drb+(s==='magazine'&&(db.flipbooks||[]).length?'':`<section class="tt-soon"><h2>${esc(ttLabel(s))} is coming soon.</h2><p>Nothing has been published here yet.</p></section>`)+tools+join}
  if(s==='magazine'&&!pst&&!fbFind())body=issueBox()+fbShelf()+body;
  if(s==='latest'&&!pst&&isLead())body+=tsBox();
- const dx=ttDir*28;ttDir=0;const keep=ttKeep;ttKeep=false;const foot=s==='about'?'':`<p class="tt-foot"><button type="button" class="link" data-a="timestab" data-s="about">About the Times</button></p>`;return mast+`<div class="${keep?'':'tt-slide'}" style="--dx:${dx}px">${body}${foot}</div>`}
+ const dx=ttDir*28;ttDir=0;const keep=ttKeep;ttKeep=false;const foot='';return mast+`<div class="${keep?'':'tt-slide'}" style="--dx:${dx}px">${body}${foot}</div>`}
 
 const draftsView=u=>{const l=(db.drafts||[]).filter(p=>p.by===u.id);return me()&&me().id===u.id&&l.length?`<section class="panel"><h2>Your drafts</h2>${l.map(p=>`<div class="cm" style="align-items:center;flex-wrap:wrap"><span style="flex:1 1 200px">${esc(p.title)}${p.media&&p.media!==p.title?' <span class="hint">'+esc(p.type)+' - '+esc(p.media)+'</span>':''}</span><button class="btn ghost" data-a="editp" data-id="${p.id}">Edit</button><button class="link" data-a="open" data-id="${p.id}">Open</button></div>`).join('')}</section>`:''};
 const bannerBox=()=>db.banner?`<section class="panel" style="background:var(--os);border-color:var(--o)"><h2>📣 ${esc(db.banner.title||'Announcement')}</h2>${db.banner.title&&db.banner.text||(!db.banner.title&&db.banner.text)?`<div class="body">${lk(db.banner.text)}</div>`:''}</section>`:'';
@@ -1854,6 +1857,7 @@ function render(){
  try{autoSave()}catch(e){}
  if(view.n!=='search')sugCache=null;if(view.n!=='feed')homeSug=null;
  if(view.n==='join')body=joinView();
+ else if(view.n==='search'&&!me())body=feedView();
  else if(view.n==='search')body=searchView();
  else if(view.n==='inbox')body=inboxView();
  else if(view.n==='notes')body=notesView();
@@ -1938,7 +1942,7 @@ app.addEventListener('click',async e=>{
  if(a==='gocompose'){const b=$('compose-box');if(b){b.scrollIntoView({behavior:'smooth',block:'start'});const f=$('f-type');if(f)setTimeout(()=>f.focus({preventScroll:true}),350)}else go({n:'compose'})}
  else if(a==='feed'){pre=null;feedWant=20;go({n:'feed'})}
  else if(a==='join'){pickAv=AVATARS[0];go({n:'join'})}
- else if(a==='searchview'){searchPre='';sqFocus=true;go({n:'search'})}
+ else if(a==='searchview'){if(!me()){go({n:'feed'});return}searchPre='';sqFocus=true;go({n:'search'})}
  else if(a==='sq'){const qi=$('s-q');if(qi){searchPre=b.dataset.q;qi.value=searchPre;$('s-res').innerHTML=searchRes(searchPre);qi.focus({preventScroll:true})}}
  else if(a==='times'){ttLim=10;timesEdit=false;timesWrite=null;fbWrite=null;timesPitch=null;timesBox=false;timesSub=null;timesSubBox=false;ttDir=1;ttLast=null;ttCarI=0;go({n:'times',s:'latest'})}
  else if(a==='timestab'){ttLim=10;timesEdit=false;timesWrite=null;fbWrite=null;timesPitch=null;timesBox=false;timesSub=null;timesSubBox=false;ttCarI=0;const oi=TT.findIndex(x=>x[0]===(view.s||'latest')),ni=TT.findIndex(x=>x[0]===b.dataset.s);if(oi===ni&&!view.pid&&!view.fid&&!view.cw)return;ttDir=(view.pid||view.fid||view.cw)&&oi===ni?-1:(ni>=oi?1:-1);go({n:'times',s:b.dataset.s})}
