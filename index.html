@@ -415,6 +415,20 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .tt-tools[open]>summary::after{content:"\2013"}
 #tg .tt-tools .tt-tw{margin:0 0 16px}
 #tg .tt-foot{margin:34px 0 8px;padding-top:16px;border-top:2px solid var(--line);text-align:center}
+
+/* Home: search, top posts, people to find */
+#tg .hd-s{margin:0 0 14px}
+#tg .hd-s input{width:100%;font-size:1.05rem}
+#tg .hd-list{list-style:none;margin:0 0 4px;padding:0;counter-reset:hd}
+#tg .hd-list li{counter-increment:hd;display:block;padding:8px 0 8px 34px;position:relative;border-top:1px solid var(--line)}
+#tg .hd-list li:first-child{border-top:0}
+#tg .hd-list li::before{content:counter(hd);position:absolute;left:0;top:8px;width:24px;height:24px;border-radius:50%;background:var(--os);color:var(--od);font-weight:800;font-size:.85rem;display:flex;align-items:center;justify-content:center}
+#tg .hd-t{font-weight:700;text-align:left}
+#tg .hd-ppl{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 10px;scroll-snap-type:x proximity;scrollbar-width:thin}
+#tg .hd-p{flex:0 0 150px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;border:2px solid var(--line);border-radius:14px;padding:12px 8px;min-width:0}
+#tg .hd-p .link{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tg .hd-p .hint{overflow-wrap:anywhere}
+#tg .hd-p .btn{margin-top:6px}
 </style>
 </head>
 <body>
@@ -487,7 +501,7 @@ function bar(){const u=me();
   const on=n=>view&&view.n===n?' on" aria-current="page':'';
   const nav=`<button class="btn ghost${on('feed')}" data-a="feed">Home</button>`;
   const COMM=['lists','list','listform','swaps','takes','fresh','meets','guesses'];   const lists=`<button class="btn ghost${view&&COMM.includes(view.n)?' on" aria-current="page':''}" data-a="lists">Community</button><button class="btn ghost${on('features')}" data-a="features">Feature Picks🧺</button><button class="btn ghost${on('times')}" data-a="times">The Times📰</button>`;
-  const searchBtn=`<button class="btn ghost ib${on('search')}" data-a="searchview" aria-label="Search" title="Search">🔍</button>`;
+  const searchBtn=`<button class="btn ghost${me()?' ib':''}${on('search')}" data-a="searchview" aria-label="Search" title="Search">${me()?'🔍':'🔍 Search'}</button>`;
   const badge=n=>n?`<span class="bd">${n}</span>`:'';
   const swipeHint='<span class="swipe" aria-hidden="true">Swipe ›</span>',wrapO=`<div class="barwrap${barSeen?' sc':''}">`;
   return u?`<div class="bar"><div class="bartop"><button class="brand" data-a="feed" aria-label="Tangerine Takes home"><img class="blogo" src="/logo.png" alt="" width="40" height="40"><span>Tangerine Takes</span></button><div class="icons">${searchBtn}<button class="btn ghost ib${on('inbox')}" data-a="inbox" aria-label="Messages" title="Messages">✉️${badge(unread())}</button><button class="btn ghost ib${on('notes')}" data-a="notes" aria-label="Alerts" title="Alerts">🔔${badge(unreadN())}</button><button class="btn ghost ib${on('settings')}" data-a="settings" aria-label="Settings" title="Settings">⚙️</button></div></div>${wrapO}<div class="barrow"><button class="who${view&&view.n==='profile'&&view.id===u.id?' on" aria-current="page':''}" data-a="profile" data-id="${u.id}">${av(u)}${esc(u.handle)}</button>${nav}${lists}</div>${swipeHint}</div></div>`
@@ -651,7 +665,7 @@ const feedSeed=Math.random().toString(36).slice(2),fh=id=>{let h=0;const q=id+fe
 function feedView(){const fl=(me()&&me().following)||[];
  const fpl=(db.features||[]).filter(f=>f.status==='published').map(f=>({...f,isFeat:true}));
  const list=db.posts.concat(fpl).filter(p=>filter==='All'||(filter==='Following'?fl.includes(p.by):p.type===filter)).sort((a,b)=>fh(a.id)-fh(b.id));
-  return backupTip()+newTip()+bannerBox()+timesBanner()+composeView()+pickBanner()+promptBox()+pollBox()+bingoBox()+evBox()+`<div class="filters">${TYPES.concat(me()?['Following']:[]).map(t=>`<button class="chip" data-a="filter" data-t="${t}" aria-pressed="${t===filter}">${t}</button>`).join('')}</div>`+
+  return backupTip()+newTip()+bannerBox()+homeSearch()+timesBanner()+composeView()+pickBanner()+promptBox()+pollBox()+bingoBox()+evBox()+homeDiscover()+`<div class="filters">${TYPES.concat(me()?['Following']:[]).map(t=>`<button class="chip" data-a="filter" data-t="${t}" aria-pressed="${t===filter}">${t}</button>`).join('')}</div>`+
  (list.length?(feedPosts=list,feedShown='IntersectionObserver' in window?Math.min(feedWant,list.length):list.length,`<div id="feed-list">${list.slice(0,feedShown).map(p=>card(p)).join('')}</div>${feedShown<list.length?'<div id="more" style="height:1px"></div>':''}`):`<p class="empty">${filter==='Following'?'Nothing here yet. Follow a few people to fill this feed.<br><button class="link" data-a="searchview">Find people 🔍</button>':'No fruit on the tree yet. Be the first to post.'}</p>`)}
 
 const postMenu=p=>{const u=me();if(!u)return'';const own=u.id===p.by,adm=isAdmin();if(!own&&!adm&&p.draft)return'';
@@ -734,6 +748,20 @@ function suggestPeople(){
  add(mu,2);add(rn,2);add(fo,1);add(mu,5);add(rn,5);add(fo,5);
  return shuf(pick).map(u=>({u,why:fl.includes(u.id)?'You follow them':(via(u)||'Suggested for you')}));
 }
+let searchPre='',sqFocus=false,homeSug=null;
+const trendTitles=()=>{const m={};db.posts.filter(p=>!p.draft&&p.media).forEach(p=>{const k=mKey(p.media),x=m[k]||(m[k]={n:p.media,s:0});x.s+=1+p.likedBy.length+p.comments.length});return Object.values(m).sort((a,b)=>b.s-a.s).slice(0,6).map(x=>x.n)};
+function homePeople(){const m=me(),bl=(db.blocked||[]).map(x=>x.id),fl=m?(m.following||[]):[],c={};
+ db.posts.forEach(p=>{if(p.draft)return;const x=c[p.by]||(c[p.by]={n:0,k:0});x.n++;x.k+=p.likedBy.length});
+ const pool=db.profiles.filter(u=>(!m||u.id!==m.id)&&!bl.includes(u.id)&&!fl.includes(u.id)&&c[u.id]).sort((a,b)=>(c[b.id].n+c[b.id].k)-(c[a.id].n+c[a.id].k)).slice(0,10);
+ return shuf(pool).slice(0,5).map(u=>({id:u.id,why:m&&(u.following||[]).includes(m.id)?'Follows you':c[u.id].n+' take'+(c[u.id].n===1?'':'s')}))}
+const homeSearch=()=>me()?'':`<div class="hd-s"><input id="h-q" type="search" aria-label="Search people, reviews or titles" placeholder="🔍 Search people, reviews or titles" autocomplete="off"></div>`;
+const homeDiscover=()=>{if(filter!=='All')return'';
+ const live=db.posts.filter(p=>!p.draft),top=live.slice().sort((a,b)=>b.likedBy.length-a.likedBy.length||b.comments.length-a.comments.length||b.ts-a.ts).slice(0,5);
+ if(!homeSug)homeSug=homePeople();
+ const ppl=homeSug.map(x=>{const u=db.profiles.find(p=>p.id===x.id);return u?{u,why:x.why}:null}).filter(Boolean),m=me();
+ const tp=top.length?`<section class="panel"><h2>🔥 Top posts</h2><ol class="hd-list">${top.map(p=>`<li><button type="button" class="link hd-t" data-a="open" data-id="${p.id}">${esc(p.title)}</button><div class="hint" style="margin:0">${p.media?esc(p.media)+' · ':''}by @${esc(user(p.by).handle||'')} · 🍊 ${p.likedBy.length} · 💬 ${p.comments.length}</div></li>`).join('')}</ol></section>`:'';
+ const pp=ppl.length?`<section class="panel"><h2>People to find</h2><div class="hd-ppl">${ppl.map(({u,why})=>`<div class="hd-p">${av(u)}<button type="button" class="link" data-a="profile" data-id="${u.id}">${esc(u.name)}</button><div class="hint" style="margin:0">@${esc(u.handle)} · ${esc(why)}</div>${m?fbtn(u):'<button type="button" class="btn" data-a="join">Follow</button>'}</div>`).join('')}</div><button type="button" class="link" data-a="searchview">Search for more people →</button></section>`:'';
+ return tp+pp};
 function discoverView(){
  if(!sugCache)sugCache=suggestPeople();
  const live=db.posts.filter(p=>!p.draft);
@@ -741,7 +769,8 @@ function discoverView(){
  const top=live.slice().sort((a,b)=>b.likedBy.length-a.likedBy.length||b.comments.length-a.comments.length||b.ts-a.ts).slice(0,3);
  const h=t=>`<h2 style="margin:18px 0 10px;color:var(--od)">${t}</h2>`;
  const ppl=sugCache.map(x=>db.profiles.find(p=>p.id===x.u.id)?{u:db.profiles.find(p=>p.id===x.u.id),why:x.why}:null).filter(Boolean);
- return (recent.length?`<h2 style="margin:0 0 10px;color:var(--od)">Recently viewed</h2>`+recent.map(p=>card(p)).join(''):'')
+ const cats=`<h2 style="margin:0 0 10px;color:var(--od)">Browse by category</h2><div class="filters" role="group" aria-label="Browse by category">${TYPES.slice(1).map(t=>`<button type="button" class="chip" data-a="sq" data-q="${esc(t)}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>`,tr=trendTitles(),trs=tr.length?h('Trending titles')+`<div class="filters">${tr.map(t=>`<button type="button" class="chip" data-a="sq" data-q="${esc(t)}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>`:'';
+ return cats+trs+(recent.length?`<h2 style="margin:18px 0 10px;color:var(--od)">Recently viewed</h2>`+recent.map(p=>card(p)).join(''):'')
   +h('Top posts')+(top.length?top.map(p=>card(p)).join(''):'<p class="empty">No posts yet.</p>')
   +h('People to find')+(ppl.length?ppl.map(({u,why})=>`<div class="panel person">${av(u)}<div style="flex:1 1 140px"><button class="link" data-a="profile" data-id="${u.id}">${esc(u.name)}</button><div class="hint" style="margin:0">@${esc(u.handle)} · ${esc(why)}</div></div>${fbtn(u)}</div>`).join(''):'<p class="empty">No one to suggest yet.</p>');
 }
@@ -767,7 +796,7 @@ const statsPanel=()=>{if(!isAdmin()&&!isMod())return'';
  const topPosts=()=>{const rows=db.posts.map(p=>({p,k:p.likedBy.length,c:cnt(p)})).sort((a,b)=>b.k-a.k||b.c-a.c).slice(0,10);return `<h3 style="margin:14px 0 6px">Top 10 posts</h3>`+(rows.length?`<div class="tblwrap"><table class="mtable"><thead><tr><th>#</th><th>Post</th><th>By</th><th>Likes</th><th>Comments</th></tr></thead><tbody>${rows.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.p.title)}</td><td>@${esc(user(x.p.by).handle)}</td><td>${x.k}</td><td>${x.c}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">Nothing yet.</p>')};
  const topMembers=()=>{const m={};db.posts.forEach(p=>{const x=m[p.by]||(m[p.by]={id:p.by,p:0,k:0,c:0});x.p++;x.k+=p.likedBy.length;x.c+=cnt(p)});const rows=Object.values(m).sort((a,b)=>b.p-a.p||b.k-a.k).slice(0,10);return `<h3 style="margin:14px 0 6px">Top 10 most active members</h3>`+(rows.length?`<div class="tblwrap"><table class="mtable"><thead><tr><th>#</th><th>Member</th><th>Posts</th><th>Likes got</th><th>Comments got</th></tr></thead><tbody>${rows.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(user(x.id).name)} <span class="hint">@${esc(user(x.id).handle)}</span></td><td>${x.p}</td><td>${x.k}</td><td>${x.c}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">Nothing yet.</p>')};
  return `<section class="panel"><h2>Stats</h2>${weekly()}<div class="actions"><button class="btn ghost" data-a="fullstats" aria-expanded="${fullStats}">${fullStats?'Hide full stats':'Full stats'}</button></div>${fullStats?`${weeklyFull()}${topPosts()}${topMembers()}<p class="hint">Most talked about (admin and mods). Ranked by posts plus comments and replies.</p>${tbl('Titles',tally(p=>(p.media||'').trim().toLowerCase(),p=>p.media))}${tbl('Categories',tally(p=>p.type,p=>p.type))}${tbl('Weekly prompts',tally(p=>p.prompt,p=>(promptOf(p.prompt)||{}).title||'Deleted prompt'))}`:''}</section>`};
-const searchView=()=>`<section class="panel"><h2>Search</h2><input id="s-q" placeholder="Search people, reviews or titles" autocomplete="off"></section><div id="s-res">${searchRes('')}</div>`;
+const searchView=()=>`<section class="panel"><h2>Search</h2><input id="s-q" type="search" aria-label="Search people, reviews or titles" placeholder="Search people, reviews or titles" autocomplete="off" value="${esc(searchPre)}"></section><div id="s-res">${searchRes(searchPre)}</div>`;
 
 const threads=()=>{const m={};(db.msgs||[]).forEach(x=>{const o=x.from===db.me?x.to:x.from;(m[o]=m[o]||[]).push(x)});return Object.entries(m).map(([o,l])=>({o,l,last:l[l.length-1]})).sort((a,b)=>b.last.ts-a.last.ts)};
 let clubPick=new Set();
@@ -1823,7 +1852,7 @@ function meetsView(){const L=(db.meets||[]).slice().sort((a,b)=>{const pa=a.at<D
 function render(){
  let body;
  try{autoSave()}catch(e){}
- if(view.n!=='search')sugCache=null;
+ if(view.n!=='search')sugCache=null;if(view.n!=='feed')homeSug=null;
  if(view.n==='join')body=joinView();
  else if(view.n==='search')body=searchView();
  else if(view.n==='inbox')body=inboxView();
@@ -1862,7 +1891,7 @@ function render(){
  else if(view.n==='post'){const p=postById(view.id);if(p&&!p.draft)markSeen(p.id);body=p?postView(p):feedView()}
  else if(view.n==='profile')body=profileView(user(view.id));
  else body=feedView();
- const tt=view.n==='times';$('tg').classList.toggle('intimes',tt);$('tg').classList.toggle('li',!!me()&&!tt);document.title=tt?ttTitle():'Tangerine Takes';app.innerHTML=(tt?'':bar())+body+(tt?'':legalFoot());nudgeBar();if(view.n==='idcard')idDraw();{const s2=$('tg-s2');if(s2)s2.style.display=me()?'none':'block';fitTitle()}if(tt){ttInd();ttCar();fbInit()}else{ttLast=null;fbS=null}hbInit();
+ const tt=view.n==='times';$('tg').classList.toggle('intimes',tt);$('tg').classList.toggle('li',!!me()&&!tt);document.title=tt?ttTitle():'Tangerine Takes';app.innerHTML=(tt?'':bar())+body+(tt?'':legalFoot());if(sqFocus&&view.n==='search'){sqFocus=false;const qi=$('s-q');if(qi){qi.focus({preventScroll:true});const l=qi.value.length;try{qi.setSelectionRange(l,l)}catch(e){}}}nudgeBar();if(view.n==='idcard')idDraw();{const s2=$('tg-s2');if(s2)s2.style.display=me()?'none':'block';fitTitle()}if(tt){ttInd();ttCar();fbInit()}else{ttLast=null;fbS=null}hbInit();
  if(obs){obs.disconnect();obs=null}
  const mo=$('more');if(mo){obs=new IntersectionObserver(es=>{if(es[0].isIntersecting)loadMore()},{rootMargin:'500px'});obs.observe(mo)}
  try{autoRestore()}catch(e){}initRte();const ft=$('f-text');if(ft)grow(ft);
@@ -1891,7 +1920,7 @@ document.addEventListener('input',e=>{const t=e.target;if(!t||!t.matches)return;
  mnClose()});
 document.addEventListener('mousedown',e=>{const b=e.target.closest&&e.target.closest('[data-mn]');if(b){e.preventDefault();const f=mnApply;mnClose();if(f)f(b.dataset.mn)}else if(!(e.target.closest&&e.target.closest('#mention-pop')))mnClose()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')mnClose()});
-app.addEventListener('input',e=>{if(e.target.id==='f-text')grow(e.target);if(e.target.id==='cl-q')$('cl-res').innerHTML=clRes(e.target.value);if(e.target.id==='pm-q')$('pm-res').innerHTML=pmRes(e.target.value);if(e.target.id==='s-q')$('s-res').innerHTML=searchRes(e.target.value);});
+app.addEventListener('input',e=>{if(e.target.id==='f-text')grow(e.target);if(e.target.id==='cl-q')$('cl-res').innerHTML=clRes(e.target.value);if(e.target.id==='pm-q')$('pm-res').innerHTML=pmRes(e.target.value);if(e.target.id==='s-q'){searchPre=e.target.value;$('s-res').innerHTML=searchRes(e.target.value)}if(e.target.id==='h-q'&&e.target.value.trim()){searchPre=e.target.value;sqFocus=true;go({n:'search'})}});
 app.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='id-top'){const y=window.scrollY;if(await api('saveid',{top:t.value})){render();window.scrollTo(0,y)}}
  else if(t.id==='id-qr'){const y=window.scrollY;try{localStorage.setItem('ttIdQr',t.value)}catch(e){}render();window.scrollTo(0,y)}
@@ -1909,7 +1938,8 @@ app.addEventListener('click',async e=>{
  if(a==='gocompose'){const b=$('compose-box');if(b){b.scrollIntoView({behavior:'smooth',block:'start'});const f=$('f-type');if(f)setTimeout(()=>f.focus({preventScroll:true}),350)}else go({n:'compose'})}
  else if(a==='feed'){pre=null;feedWant=20;go({n:'feed'})}
  else if(a==='join'){pickAv=AVATARS[0];go({n:'join'})}
- else if(a==='searchview')go({n:'search'});
+ else if(a==='searchview'){searchPre='';sqFocus=true;go({n:'search'})}
+ else if(a==='sq'){const qi=$('s-q');if(qi){searchPre=b.dataset.q;qi.value=searchPre;$('s-res').innerHTML=searchRes(searchPre);qi.focus({preventScroll:true})}}
  else if(a==='times'){ttLim=10;timesEdit=false;timesWrite=null;fbWrite=null;timesPitch=null;timesBox=false;timesSub=null;timesSubBox=false;ttDir=1;ttLast=null;ttCarI=0;go({n:'times',s:'latest'})}
  else if(a==='timestab'){ttLim=10;timesEdit=false;timesWrite=null;fbWrite=null;timesPitch=null;timesBox=false;timesSub=null;timesSubBox=false;ttCarI=0;const oi=TT.findIndex(x=>x[0]===(view.s||'latest')),ni=TT.findIndex(x=>x[0]===b.dataset.s);if(oi===ni&&!view.pid&&!view.fid&&!view.cw)return;ttDir=(view.pid||view.fid||view.cw)&&oi===ni?-1:(ni>=oi?1:-1);go({n:'times',s:b.dataset.s})}
  else if(a==='editcrew'){if(!isLead())return;timesEdit=false;timesWrite=null;aboutEdit=true;go({n:'about'})}
