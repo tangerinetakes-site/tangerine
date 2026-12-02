@@ -62,6 +62,7 @@ const top = (obj, n, f) => Object.entries(obj).map(([id, v]) => ({ id, v: f(v) }
    assigned a person and sees that person's wishlist, then sends them 1 to 3 recommendations (locked the moment gifts are delivered).
    When the admin delivers gifts (date or button) each person receives theirs, plus a surprise gift from the team matched to their wishlist.
    If someone's Santa sent nothing, the team surprise gift is delivered to them instead.
+   The reveal (who was who) can only happen AFTER gifts are delivered.
    Secret Santa assignment: one circle, each person gives to the next. The order comes from a seed saved with the event,
    so everyone sees the same result without the admin matching anyone. It is saved ("frozen") the first time giving is used. */
 const hs = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return h >>> 0; };
@@ -156,9 +157,10 @@ export function evView(k, uid, admin) {
   }
   if (k.kind === "secretsanta") {
     /* three steps, each opened by a date or by the admin pressing "allow now":
-       1) wishlist  2) giving (you see only the wishlist of the person you were assigned)  3) receiving, then the reveal of who your Santa was */
+       1) wishlist  2) giving (you see only the wishlist of the person you were assigned)  3) receiving, then the reveal of who your Santa was.
+       CHANGED: the reveal only works after gifts are delivered (recvOk). */
     const s = x.ss || {}, joined = s.joined || {}, me = uid ? joined[uid] : null;
-    const nowT = Date.now(), giveOk = !!s.giveOn || (!!s.giveAt && nowT >= s.giveAt), recvOk = !!s.recvOn || (!!s.recvAt && nowT >= s.recvAt), rev = !!s.revealed || (!!s.revealAt && nowT >= s.revealAt);
+    const nowT = Date.now(), giveOk = !!s.giveOn || (!!s.giveAt && nowT >= s.giveAt), recvOk = !!s.recvOn || (!!s.recvAt && nowT >= s.recvAt), rev = recvOk && (!!s.revealed || (!!s.revealAt && nowT >= s.revealAt));
     const frozen = !!(s.pairs && Object.keys(s.pairs).length), pairs = frozen ? s.pairs : ssCircle(Object.keys(joined), s.seed || "", 0);
     const pick = r => ({ c: r.c, t: r.t, why: r.why });
     const ag = s.agifts || [], auto = recvOk && ag.length ? ssAlign(ag, joined, s.seed || "") : {};
@@ -180,7 +182,8 @@ export function evView(k, uid, admin) {
         else v.bonus = null;
       }
       v.thanks = s.thanks && s.thanks[uid] ? s.thanks[uid] : "";
-      if (rev && from) v.santa = from;
+      /* CHANGED: only name the Santa if they actually sent picks (not when the team gift took their place) */
+      if (rev && from && ssGifts(s, from).length) v.santa = from;
     }
     const sh = s.share || {}; v.shares = [];
     Object.keys(sh).forEach(u => {
@@ -381,13 +384,15 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
   }
 
   /* ---- Secret Santa: wishlist first, then giving opens, then receiving opens (each by date or by the admin).
-          Everyone is assigned one person automatically and sends them 1 to 3 recommendations. ---- */
+          Everyone is assigned one person automatically and sends them 1 to 3 recommendations.
+          The reveal (who was who) only works after gifts are delivered. ---- */
   if (k.kind === "secretsanta") {
     const s = x.ss || (x.ss = { joined: {}, pairs: {}, gifts: {}, thanks: {}, revealed: false });
     s.joined = s.joined || {}; s.gifts = s.gifts || {}; s.thanks = s.thanks || {};
     const giveOk = () => !!s.giveOn || (!!s.giveAt && Date.now() >= s.giveAt);
     const recvOk = () => !!s.recvOn || (!!s.recvAt && Date.now() >= s.recvAt);
-    const rev = () => !!s.revealed || (!!s.revealAt && Date.now() >= s.revealAt);
+    /* CHANGED: the reveal needs gifts to be delivered first */
+    const rev = () => recvOk() && (!!s.revealed || (!!s.revealAt && Date.now() >= s.revealAt));
     const isFrozen = () => !!(s.pairs && Object.keys(s.pairs).length);
     const freeze = () => {
       if (isFrozen()) return;
@@ -504,6 +509,8 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
     }
     if (op === "ssreveal") {
       if (!admin) bad("Admins only");
+      /* CHANGED: can only be turned on after gifts are delivered (turning it off is always allowed) */
+      if (!s.revealed && !recvOk()) bad("Deliver the gifts first, then reveal");
       s.revealed = !s.revealed;
       return;
     }
