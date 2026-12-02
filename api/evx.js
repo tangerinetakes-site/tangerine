@@ -58,7 +58,9 @@ function summ(k, uid) {
 }
 const top = (obj, n, f) => Object.entries(obj).map(([id, v]) => ({ id, v: f(v) })).sort((a, b) => b.v - a.v).slice(0, n);
 
-/* Secret Santa assignment: one circle, each person gives to the next. The order comes from a seed saved with the event,
+/* Secret Santa flow: join = send your wishlist. When the admin delivers wishlists (date or button) everyone is assigned a person and
+   receives that person's wishlist, then sends them 1 to 3 recommendations. When the admin delivers gifts, each person receives theirs.
+   Secret Santa assignment: one circle, each person gives to the next. The order comes from a seed saved with the event,
    so everyone sees the same result without the admin matching anyone. It is saved ("frozen") the first time giving is used. */
 const hs = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return h >>> 0; };
 const ssCircle = (ids, seed, t) => {
@@ -150,12 +152,11 @@ export function evView(k, uid, admin) {
     v.me = me ? { wants: wantsOf(me), never: me.never } : null;
     if (uid && me) {
       const toId = pairs[uid], r = toId && joined[toId];
-      v.to = giveOk && r ? { id: toId, wants: wantsOf(r), never: r.never } : null;
+      v.to = giveOk && r ? { id: rev ? toId : "", wants: wantsOf(r), never: r.never } : null; /* who it is stays hidden until the reveal */
       v.needMore = giveOk && !r;
       v.gift = ssGifts(s, uid).map(pick);
       const from = Object.keys(pairs).find(g => pairs[g] === uid), got = from ? ssGifts(s, from) : [];
-      if (recvOk && v.gift.length && got.length) v.got = { from: rev ? from : "", items: got.map(pick) };
-      else if (recvOk && got.length) v.waiting = true;
+      if (recvOk && got.length) v.got = { from: rev ? from : "", items: got.map(pick) };
       if (recvOk) { const ag = (s.agifts || []).find(a => a.id === (s.mix || {})[uid]); v.bonus = ag ? pick(ag) : null; }
       v.thanks = s.thanks && s.thanks[uid] ? s.thanks[uid] : "";
       if (rev && from) v.santa = from;
@@ -165,7 +166,7 @@ export function evView(k, uid, admin) {
       const f = sh[u], m = joined[u]; if (!f || !m) return;
       const o = { id: u }, from = Object.keys(pairs).find(g => pairs[g] === u), got = from ? ssGifts(s, from) : [], mine = ssGifts(s, u);
       if (f.wish) o.wish = wantsOf(m);
-      if (f.got && recvOk && got.length && mine.length) o.got = { from: rev ? from : "", items: got.map(pick) };
+      if (f.got && recvOk && got.length) o.got = { from: rev ? from : "", items: got.map(pick) };
       if (f.thanks && s.thanks && s.thanks[u]) o.thanks = s.thanks[u];
       if (f.sent && rev && mine.length) o.sent = { to: pairs[u] || "", items: mine.map(pick) };
       if (Object.keys(o).length > 1) v.shares.push(o);
@@ -415,7 +416,7 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       member();
       if (!recvOk()) bad("Picks are not open yet");
       const f = from(uid);
-      if (!f || !ssGifts(s, f).length || !mineN()) bad("You can open your picks after you send yours");
+      if (!f || !ssGifts(s, f).length) bad("Your picks have not arrived yet");
       const t = clip(d.t, 400);
       if (!t) bad("Write what you thought first");
       s.thanks[uid] = t;
@@ -427,7 +428,7 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       if (!["wish", "got", "thanks", "sent"].includes(kk)) bad("Nothing to share");
       if (!s.joined[uid]) bad("Add your wishlist first");
       const f = from(uid);
-      if (kk === "got" && !(recvOk() && f && ssGifts(s, f).length && mineN())) bad("Open your picks first");
+      if (kk === "got" && !(recvOk() && f && ssGifts(s, f).length)) bad("Your picks have not arrived yet");
       if (kk === "thanks" && !s.thanks[uid]) bad("Write your thoughts first");
       if (kk === "sent" && !(rev() && mineN())) bad("You can share this after the reveal");
       s.share = s.share || {}; const sf = s.share[uid] || (s.share[uid] = {});
