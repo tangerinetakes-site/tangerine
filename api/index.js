@@ -1852,7 +1852,7 @@ export default async function handler(req, res) {
           break;
         }
         if (db.prompts.length >= 100) bad("Delete some old prompts first");
-        db.prompts.push({ id: id8(), title, desc: clip(d.desc, 300), by: uid, ts: Date.now(), status: d.draft ? "draft" : "live" });
+        db.prompts.push({ id: id8(), title, desc: clip(d.desc, 2000), by: uid, ts: Date.now(), status: d.draft ? "draft" : "live" });
         break;
       }
       case "delprompt": {
