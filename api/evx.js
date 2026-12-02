@@ -5,9 +5,9 @@
 const BEST_SLOTS = [
   { k: "tv", label: "Top 5 movies or shows of 2026, ranked", n: 5 },
   { k: "bk", label: "Top 3 books of 2026", n: 3 },
-  { k: "gm", label: "Top 3 games of 2026", n: 3 },
+  { k: "gm", label: "Your most played game of 2026", n: 1 },
   { k: "song", label: "The song or album you played the most", n: 1 },
-  { k: "over", label: "Your most overrated pick of 2026", n: 1 },
+  { k: "song", label: "Your top 4 most played songs, albums or artists of 2026", n: 4 },
   { k: "under", label: "The underrated pick everyone should check out", n: 1 },
   { k: "more", label: "One thing from 2026 you want more of in 2027", n: 1 }
 ];
