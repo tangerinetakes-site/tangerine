@@ -58,6 +58,16 @@ function summ(k, uid) {
 }
 const top = (obj, n, f) => Object.entries(obj).map(([id, v]) => ({ id, v: f(v) })).sort((a, b) => b.v - a.v).slice(0, n);
 
+/* is this member in the event? An explicit Join or Leave (x.jn) wins.
+   Older members who already took part before Join existed count as joined, so nobody is locked out. */
+const inEv = (k, u) => {
+  if (!u) return false;
+  const x = X(k);
+  if (x.jn && x.jn[u] !== undefined) return !!x.jn[u];
+  if (k.kind === "secretsanta") return !!(x.ss && x.ss.joined && x.ss.joined[u]);
+  return summ(k, u).length > 0;
+};
+
 /* Secret Santa flow: join = send your wishlist (it locks the moment giving opens). When the admin opens giving (date or button) everyone is
    assigned a person and sees that person's wishlist, then sends them 1 to 3 recommendations (locked the moment gifts are delivered).
    When the admin delivers gifts (date or button) each person receives theirs, plus a surprise gift from the team matched to their wishlist.
@@ -92,6 +102,11 @@ export function evView(k, uid, admin) {
   const x = X(k), on = ["predictions", "trivia", "bestof", "resolutions", "secretsanta", "wrapped"].includes(k.kind);
   const v = { kind: k.kind, on: on || SEASON.includes(k.kind), closed: !!x.closed };
   if (!v.on) return v;
+  /* NEW: join state and the admin's "how it works" text (members only see the text after they join) */
+  v.inEv = !!admin || inEv(k, uid);
+  v.hasHow = !!x.how;
+  v.how = (admin || inEv(k, uid)) ? (x.how || "") : "";
+  v.joinN = Object.values(x.jn || {}).filter(Boolean).length;
   if (k.kind === "predictions") {
     const cats = x.cats || [], pp = x.pp || {};
     const pickOf = (u, c) => { const a = pp[u] && pp[u][c.id]; return a === undefined ? "" : typeof a === "number" ? norm(c.opts[a]) : norm(a); };
@@ -218,6 +233,18 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
   if (!live && !admin) bad("This event is not open");
   const member = () => { if (!uid) bad("Log in first"); };
   const open = () => { if (x.closed) bad("This is closed"); };
+
+  /* NEW: admin writes the long "how to take part / how it works" text, members join and leave */
+  if (op === "ehow") { if (!admin) bad("Admins only"); x.how = clip(d.text, 4000); return; }
+  if (op === "ejoin") {
+    member();
+    x.jn = x.jn || {};
+    x.jn[uid] = inEv(k, uid) ? 0 : 1; /* join, or leave (their answers are kept) */
+    return;
+  }
+  /* NEW: members must join before they can take part (admins are always in) */
+  if (!admin && uid && !inEv(k, uid)) bad("Join the event first, then you can take part");
+
   if (op === "share" && k.kind === "wrapped") {
     member();
     const y = parseInt(d.y, 10);
@@ -528,7 +555,7 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
 export function evPurge(db, id) {
   (db.events || []).forEach(k => {
     const x = k.x; if (!x) return;
-    if (x.pp) delete x.pp[id]; if (x.ta) delete x.ta[id]; if (x.bo) delete x.bo[id]; if (x.rs) delete x.rs[id]; if (x.rsh) delete x.rsh[id]; if (x.sh) delete x.sh[id];
+    if (x.pp) delete x.pp[id]; if (x.ta) delete x.ta[id]; if (x.bo) delete x.bo[id]; if (x.rs) delete x.rs[id]; if (x.rsh) delete x.rsh[id]; if (x.sh) delete x.sh[id]; if (x.jn) delete x.jn[id];
     Object.values(x.gr || {}).forEach(r => { delete r[id]; });
     Object.keys(x.gl || {}).forEach(g => { x.gl[g] = x.gl[g].filter(e => e.by !== id); });
     const s = x.ss; if (s) {
