@@ -430,7 +430,7 @@ function out(db, uid, extra) {
     r.notes = me.notes.filter(n => !bs.has(n.from));
     r.blocked = me.blocked.map(x => U(db, x)).filter(Boolean).map(u => pub(u, uid));
     r.email = me.email;
-    if (admin) r.reports = db.reports;
+    if (admin || mod) r.reports = db.reports;
     if (admin || mod) r.stats = statsOf(db);
     if (owner || mod) r.suspended = db.suspended;
     if (owner) {
@@ -2018,7 +2018,7 @@ export default async function handler(req, res) {
         if (db.reports.length > 200) db.reports.shift();
         break;
       }
-      case "dismissreport": if (!isAdmin()) bad("Admins only"); db.reports = db.reports.filter(r => r.id !== d.id); break;
+      case "dismissreport": if (!isAdmin() && !isModU(db, uid && U(db, uid))) bad("Admins and mods only"); db.reports = db.reports.filter(r => r.id !== d.id); break;
       case "block": {
         const m = me(), t = U(db, d.id);
         if (!t || t.id === m.id) bad("Cannot block that account");
