@@ -1,6 +1,6 @@
 import { Redis } from "@upstash/redis";
 import { gzipSync, gunzipSync } from "node:zlib";
-import nodemailer from "nodemailer";
+import nodemailer from "nodemailer"; import { evView, evCase, evPurge } from "./evx.js";
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 
 const redis = Redis.fromEnv({ automaticDeserialization: false });
@@ -89,7 +89,7 @@ const TROLES = ["publisher", "writer", "artist", "operations", "publication"];
 /* CHANGED: more Times types */
 const TKINDS = ["Article", "Analysis", "Explainer", "Listicle", "Review", "Essay", "Recommendation"];
 /* Seasonal event types: awards predictions, Wrapped (year in review), horror week, anything else */
-const EVENT_KINDS = ["predictions", "wrapped", "horror", "custom"];
+const EVENT_KINDS = ["predictions", "wrapped", "horror", "secretsanta", "bestof", "trivia", "resolutions", "valentines", "pride", "womens", "cozy", "spring", "summer", "fall", "custom"];
 const DAY = 864e5;
 /* CHANGED: activity status. No status = live, so old items keep working.
    "draft" = admins only. "archived" = hidden from Home (and from members, except archived prompts, which stay linked from old replies). */
@@ -332,7 +332,7 @@ function out(db, uid, extra) {
         recs: (s.recs || []).filter(r => !bs.has(r.by)).map(r => ({ ...r, likedBy: (r.likedBy || []).filter(x => !bs.has(x)) }))
       })),
       /* Seasonal events: drafts are only sent to admins */
-      events: db.events.filter(k => admin || stOf(k) !== "draft").slice().sort((a, b) => b.ts - a.ts).map(k => ({ ...k, status: stOf(k) })),
+      events: db.events.filter(k => admin || stOf(k) !== "draft").slice().sort((a, b) => b.ts - a.ts).map(k => { const { x, ...rest } = k; return { ...rest, status: stOf(k), f: evView(k, uid, admin) }; }),
       /* Hot takes and Fresh takes (unpopular opinions): only the counts and my own vote are sent, never who voted.
          Comments on a take are sent without the people on my block list. */
       takes: db.takes.filter(t => !bs.has(t.by)).slice().sort((a, b) => b.ts - a.ts).slice(0, 200).map(t => ({
@@ -872,7 +872,7 @@ export default async function handler(req, res) {
         db.guesses.forEach(x => { x.solved = (x.solved || []).filter(k => k.by !== id); if (x.tries) delete x.tries[id]; });
         db.meets = db.meets.filter(x => x.by !== id);
         db.meets.forEach(x => { x.going = (x.going || []).filter(k => k !== id); x.comments = (x.comments || []).filter(c => c.by !== id); if (gone.has(x.club)) x.club = ""; });
-        db.challenges.forEach(x => { if (x.prog) delete x.prog[id]; });
+        db.challenges.forEach(x => { if (x.prog) delete x.prog[id]; });         evPurge(db, id);
         db.msgs = db.msgs.filter(x => x.from !== id && x.to !== id);
         db.reports = db.reports.filter(r => r.by !== id && (db.posts.some(p => p.id === r.pid) || db.tposts.some(p => p.id === r.pid) || db.flipbooks.some(p => p.id === r.pid) || db.takes.some(p => p.id === r.pid)));
         db.suspended = db.suspended.filter(x => x !== id);
@@ -2008,7 +2008,7 @@ export default async function handler(req, res) {
         if (i >= 0) db.suspended.splice(i, 1); else { if (!t.warned) bad("Warn this person first. Everyone gets one chance."); db.suspended.push(t.id); t.everSuspended = true; dropSessions(db, t.id); }
         break;
       }
-      default: bad("Unknown action");
+     case "evact": evCase({ db, d, uid, admin: isAdmin(), bad, id8, clip, blockedSet }); break;         default: bad("Unknown action");
     }
   } catch (e) {
     if (e instanceof E) return send({ error: e.message });
