@@ -539,7 +539,7 @@ function bar(){const u=me();
   /* the page you are on gets a ring, like the profile chip */
   const on=n=>view&&view.n===n?' on" aria-current="page':'';
   const nav=`<button class="btn ghost${on('feed')}" data-a="feed">Home</button>`;
-  const COMM=['lists','list','listform','swaps','takes','fresh','meets','guesses'];   const lists=`<button class="btn ghost${view&&COMM.includes(view.n)?' on" aria-current="page':''}" data-a="lists">Community</button><button class="btn ghost${on('features')}" data-a="features">Feature Picks🧺</button><button class="btn ghost${on('times')}" data-a="times">The Times📰</button>`;
+  const COMM=['lists','list','listform','swaps','takes','fresh','meets'];   const lists=`<button class="btn ghost${view&&COMM.includes(view.n)?' on" aria-current="page':''}" data-a="lists">Community</button><button class="btn ghost${on('features')}" data-a="features">Feature Picks🧺</button><button class="btn ghost${on('times')}" data-a="times">The Times📰</button>`;
   const searchBtn=!u?'':`<button class="btn ghost${me()?' ib':''}${on('search')}" data-a="searchview" aria-label="Search" title="Search">${me()?'🔍':'🔍 Search'}</button>`;
   const badge=n=>n?`<span class="bd">${n}</span>`:'';
   const swipeHint='<span class="swipe" aria-hidden="true">Swipe ›</span>',wrapO=`<div class="barwrap${barSeen?' sc':''}">`;
@@ -898,6 +898,7 @@ return `<section class="panel"><h2>Appearance</h2><p class="hint" style="margin-
  ${A.events||''}
  ${A.polls||''}
  ${A.bingo||''}
+ ${isAdmin()?guessAdminBox():''}
  ${statsPanel()}
  <section class="panel"><h2>Blocked people</h2>${(db.blocked||[]).length?db.blocked.map(u=>`<div style="display:flex;align-items:center;gap:12px;padding:6px 0">${av(u)}<span style="flex:1">${esc(u.name)} <span class="hint">@${esc(u.handle)}</span></span><button class="btn ghost" data-a="block" data-id="${u.id}">Unblock</button></div>`).join(''):'<p class="hint">You have not blocked anyone.</p>'}</section>
  ${isAdmin()?`<section class="panel"><h2>Reports</h2>${(db.reports||[]).length?db.reports.map(r=>`<div class="cm"><div style="flex:1">${esc(r.tk?(r.cid?'take comment':'take'):r.kind)} reported by ${esc(user(r.by).name)}: <b>${esc(r.reason||'no reason given')}</b>${r.detail?' ('+esc(r.detail)+')':''}${repWhat(r)}</div>${r.tk?`<button class="link" data-a="takeview" data-id="${r.pid}">View</button><button class="link" data-a="takedelr" data-id="${r.pid}" data-c="${r.cid||''}">Delete</button>`:`<button class="link" data-a="open" data-id="${r.pid}">View</button>`}${repAuthor(r)}<button class="link" data-a="dismissr" data-id="${r.id}">Dismiss</button></div>`).join(''):'<p class="hint">No reports.</p>'}</section>`:''}
@@ -1024,7 +1025,6 @@ function pathOf(v){
   case'swaps':return'/swaps';
   case'takes':return'/takes';
   case'fresh':return'/fresh';
-  case'guesses':return'/guess';
   case'meets':return'/parties';
   case'forgot':return'/forgot';
   case'search':return'/search';
@@ -1069,7 +1069,6 @@ function routeNow(){
   case'swaps':return{n:'swaps'};
   case'takes':return{n:'takes'};
   case'fresh':return{n:'fresh'};
-  case'guess':return{n:'guesses'};
   case'meetups':case'parties':return{n:'meets'};
   case'media':return seg[1]?{n:'media',k:mKey(seg[1])}:{n:'feed'};
   case'events':return seg[1]?{n:'event',id:seg[1]}:{n:'feed'};
@@ -1448,7 +1447,7 @@ const ID_W=1011,ID_H=640,ID_R=32,ID_URL='tangerinetakes.vercel.app';
 const ID_FF='"DM Sans",system-ui,sans-serif',ID_HF='"Bricolage Grotesque","DM Sans",sans-serif',ID_EM='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 const ID_LAB={px:18,w:500,ls:1.2},ID_VAL='#F27A00';
 const idProfileUrl=u=>'https://'+ID_URL+'/profile/'+u.handle;
-const idQrMine=()=>{try{return !db.idqr||localStorage.getItem('ttIdQr')==='mine'}catch(e){return !db.idqr}};
+const idQrMine=()=>{if(!isLead())return !db.idqr;try{return !db.idqr||localStorage.getItem('ttIdQr')==='mine'}catch(e){return !db.idqr}};
 const idRoles=u=>{const L={writer:'Writer',editor:'Editor'},T={publisher:'Publisher',writer:'Times writer',artist:'Artist',operations:'Operations',publication:'Publication'};
  return(u.roles||[]).map(r=>L[r]).concat((u.troles||[]).map(r=>T[r])).filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' · ')};
 const idOn=()=>!!(db.idOn||isLead());
@@ -1604,7 +1603,7 @@ function idView(){const u=me();if(!u)return inboxView();
 ${u.bio&&u.bio.trim()?'':'<p class="hint">Your bio is empty, so the back says "No bio yet." Add one under Edit your profile.</p>'}</section>
  <section class="panel"><h2>Make it yours</h2>
  <label for="id-top">Top 4 on the back</label><select id="id-top">${TOPS.map(([k,l])=>`<option value="${k}"${k===cat?' selected':''}>${l}</option>`).join('')}</select><p class="hint">Fill in your lists under Edit your profile.</p>
- ${db.idqr?`<label for="id-qr">QR on the back</label><select id="id-qr"><option value="site"${idQrMine()?'':' selected'}>Site QR from the admins</option><option value="mine"${idQrMine()?' selected':''}>My profile QR</option></select><p class="hint">The profile QR opens your profile. This choice is saved on this device.</p>`:'<p class="hint">The QR on your back opens your profile.</p>'}
+ ${db.idqr&&isLead()?`<label for="id-qr">QR on the back</label><select id="id-qr"><option value="site"${idQrMine()?'':' selected'}>Site QR from the admins</option><option value="mine"${idQrMine()?' selected':''}>My profile QR</option></select><p class="hint">The profile QR opens your profile. This choice is saved on this device.</p>`:`<p class="hint">The QR on the back is default and cannot be changed.</p>`}
  <label for="id-pic">Photo for the front</label><input type="file" id="id-pic" accept="image/*"><p class="hint">${u.idpic?'Showing your photo.':'No photo yet, so the front shows your emoji below.'} You can move and zoom it before it is saved. It shows as a circle.</p>${u.idpic?'<div class="actions"><button class="btn ghost" data-a="idpicrm">Use my emoji instead</button></div>':''}
  <label>Emoji avatar</label><div class="avpick" role="group" aria-label="Pick an avatar">${AVATAR_ROWS.map(r=>`<div class="avrow">${r.map(a=>`<button type="button" data-a="idav" data-v="${a}" aria-pressed="${a===u.avatar}">${a}</button>`).join('')}</div>`).join('')}</div>
  <p class="hint">Your team status comes from the admins and shows on the front.</p></section>`}
@@ -1880,21 +1879,19 @@ function takesView(kind){const fr=kind==='fresh',L=(db.takes||[]).filter(t=>(t.k
  const chips=`<div class="filters">${['All',...TYPES.slice(1)].map(t=>`<button class="chip" data-a="takef" data-t="${t}" aria-pressed="${t===takeF}">${t}</button>`).join('')}</div>`;
  return listTabs(fr?'fresh':'takes')+f+chips+(gt.length?gt.map(takeCard).join(''):`<p class="empty">No ${one}s here yet. Post the first one!</p>`)}
 let takeF='All';
-const guessBox=()=>{const m=me(),L=(db.guesses||[]).filter(g=>g.status==='live'&&!g.closed&&!g.mySolved&&!(m&&g.by===m.id)),g=L[0];
- return `<section class="panel"><h2>🎬 Guess the title</h2>${g?`<div style="margin:-14px -18px 0"></div>`:''}${g?guessCard(g).replace(/^<article class="panel">/,'<div>').replace(/<\/article>$/,'</div>'):'<p class="hint" style="margin:0 0 8px">No open puzzles right now. Post one!</p>'}<div class="actions"><button class="btn ghost" data-a="guesses">${L.length>1?'More puzzles ('+(L.length-1)+')':'All puzzles & post one'}</button></div></section>`};
+const guessBox=()=>{const m=me(),g=(db.guesses||[]).filter(g=>g.status==='live'&&!g.closed&&!g.mySolved&&!(m&&g.by===m.id))[0];if(!g)return'';
+ return `<section class="panel"><h2>🎬 Guess the title</h2>${guessCard(g).replace(/^<article class="panel">/,'<div>').replace(/<\/article>$/,'</div>')}</section>`};
 function guessCard(g){const u=user(g.by),m=me(),own=m&&m.id===g.by,left=g.left-g.tries,live=g.status==='live',can=m&&!own&&live&&!g.closed&&!g.mySolved&&left>0;
  const form=can?`<div class="cform" style="gap:8px;margin-top:8px"><input id="gs-${g.id}" maxlength="80" placeholder="Your guess (${left} ${left===1?'try':'tries'} left)"><button class="btn" data-a="guessgo" data-id="${g.id}">Guess</button></div>`:'';
  const status=g.mySolved?'<p style="margin:8px 0 0">✅ You got it!</p>':(m&&!own&&live&&!g.closed&&left<=0?'<p class="hint" style="margin:8px 0 0">No guesses left.</p>':'');
  const ans=g.answer?`<p style="margin:8px 0 0">Answer: <b>${esc(g.answer)}</b></p>`:'';
  const sv=g.solved.length?`<p class="hint" style="margin:6px 0 0">Solved by ${g.solved.slice(0,8).map(x=>esc(user(x.by).name)).join(', ')}${g.solved.length>8?' +'+(g.solved.length-8):''}</p>`:'';
  return `<article class="panel"><p class="hint" style="margin:0">${esc(g.type)} · ${ago(g.ts)}${g.edited?' (edited)':''} · ${g.status==='draft'?'<b>Draft</b>':g.status==='archived'?'<b>Archived</b>':g.closed?'Closed':'Open'} · ${g.players} player${g.players===1?'':'s'}</p><h3 style="margin:4px 0 8px;font-size:1.25rem">${esc(g.clue)}</h3>${g.hint?`<p class="hint" style="margin:0">Hint: ${esc(g.hint)}</p>`:''}<div class="meta">${userLink(u)}</div>${form}${status}${ans}${sv}
- ${own||isAdmin()?`<div class="actions" style="margin:8px 0 0"><button class="btn ghost" data-a="guessedit" data-id="${g.id}">Edit</button>${g.status==='live'?`<button class="btn ghost" data-a="guessclose" data-id="${g.id}">${g.closed?'Reopen':'Close & reveal'}</button><button class="btn ghost" data-a="guessst" data-id="${g.id}" data-to="archived">Archive</button><button class="btn ghost" data-a="guessst" data-id="${g.id}" data-to="draft">Back to draft</button>`:g.status==='draft'?`<button class="btn" data-a="guessst" data-id="${g.id}" data-to="live">Publish</button><button class="btn ghost" data-a="guessst" data-id="${g.id}" data-to="archived">Archive</button>`:`<button class="btn ghost" data-a="guessst" data-id="${g.id}" data-to="live">Restore</button>`}<button class="btn ghost" data-a="guessdel" data-id="${g.id}">Delete</button></div>`:''}</article>`}
-let guessF='All',partyF='All',guessEd='';
-function guessesView(){const L=db.guesses||[],ex=guessEd?L.find(x=>x.id===guessEd):null;
- const f=isAdmin()?`<section class="panel"><h2>${ex?'Edit puzzle':'Guess the title 🎬'}</h2><p class="hint" style="margin-top:0">Post a short clue (emoji, a quote or a description). Members get 5 guesses. The answer stays hidden until someone solves it or you close it. Save as a draft to finish it later, and archive it when you are done.</p><div class="row"><div><label for="gn-type">Category</label><select id="gn-type">${TYPES.slice(1).map(t=>`<option${ex&&ex.type===t?' selected':''}>${t}</option>`).join('')}</select></div></div><label for="gn-clue">Clue</label><input id="gn-clue" maxlength="200" placeholder="e.g. 🦈🌊🚤 or “You’re gonna need a bigger boat”" value="${ex?esc(ex.clue):''}"><label for="gn-ans">Answer (only you can see it)</label><input id="gn-ans" maxlength="80" value="${ex?esc(ex.answer||''):''}"><label for="gn-hint">Hint (optional)</label><input id="gn-hint" maxlength="100" value="${ex?esc(ex.hint||''):''}"><div class="actions">${saveBtns('guesssave',ex,'Post puzzle')}${ex?'<button class="btn ghost" data-a="guesscancel">Cancel</button>':''}</div></section>`:'';
- const gl=guessF==='All'?L:L.filter(x=>x.type===guessF);
- const chips=`<div class="filters">${['All',...TYPES.slice(1)].map(t=>`<button class="chip" data-a="guessf" data-t="${t}" aria-pressed="${t===guessF}">${t}</button>`).join('')}</div>`;
- return `<button class="btn ghost" style="margin-bottom:14px" data-a="feed">Back to Home</button>`+f+chips+(gl.length?gl.map(guessCard).join(''):'<p class="empty">No puzzles here yet. Post the first clue!</p>')}
+</article>`}
+let partyF='All',guessEd='';
+const guessAdminBox=()=>{const L=db.guesses||[],ex=guessEd?L.find(x=>x.id===guessEd):null,stT=g=>g.status==='draft'?'Draft':g.status==='archived'?'Archived':g.closed?'Closed':'Live',
+ act=g=>g.status==='live'?`<button class="link" data-a="guessclose" data-id="${g.id}">${g.closed?'Reopen':'Close & reveal'}</button><button class="link" data-a="guessst" data-id="${g.id}" data-to="archived">Archive</button>`:g.status==='draft'?`<button class="link" data-a="guessst" data-id="${g.id}" data-to="live">Publish</button><button class="link" data-a="guessst" data-id="${g.id}" data-to="archived">Archive</button>`:`<button class="link" data-a="guessst" data-id="${g.id}" data-to="live">Restore</button>`;
+ return `<section class="panel"><h2>🎬 Guess the title</h2><p class="hint">The newest live puzzle shows on Home. Members get 5 guesses. The answer stays hidden until someone solves it or you close it. Drafts are hidden from members.</p>${ex?`<p class="hint"><b>Editing:</b> ${esc(ex.clue)}</p>`:''}<label for="gn-type">Category</label><select id="gn-type">${TYPES.slice(1).map(t=>`<option${ex&&ex.type===t?' selected':''}>${t}</option>`).join('')}</select><label for="gn-clue">Clue</label><input id="gn-clue" maxlength="200" placeholder="e.g. 🦈🌊🚤 or “You’re gonna need a bigger boat”" value="${ex?esc(ex.clue):''}"><label for="gn-ans">Answer (only you can see it)</label><input id="gn-ans" maxlength="80" value="${ex?esc(ex.answer||''):''}"><label for="gn-hint">Hint (optional)</label><input id="gn-hint" maxlength="100" value="${ex?esc(ex.hint||''):''}"><div class="actions">${saveBtns('guesssave',ex,'Post puzzle')}${ex?'<button class="btn ghost" data-a="guesscancel">Cancel</button>':''}</div>${L.map(g=>`<div class="cm"><span style="flex:1">${esc(g.clue)} <span class="hint">${stT(g)} · ${g.players} player${g.players===1?'':'s'} · ${ago(g.ts)}</span></span><button class="link" data-a="guessedit" data-id="${g.id}">Edit</button>${act(g)}<button class="link" data-a="guessdel" data-id="${g.id}">Delete</button></div>`).join('')}</section>`};
 const meetWhen=at=>{try{return new Date(at).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}catch(e){return''}};
 function meetCard(x){const u=user(x.by),m=me(),own=m&&m.id===x.by,going=m&&(x.going||[]).includes(m.id),past=x.at<Date.now()-36e5*3;
  const cm=(x.comments||[]).map(c=>`<div class="cm"><div style="flex:1">${userLink(user(c.by))} <span class="hint">${ago(c.ts)}</span><div>${esc(c.t)}</div></div>${m&&(c.by===m.id||own||isAdmin())?`<button class="link" data-a="meetdelcomment" data-id="${x.id}" data-i="${c.i}">Delete</button>`:''}</div>`).join('');
@@ -1940,7 +1937,6 @@ function render(){
  else if(view.n==='swaps')body=swapsView();
  else if(view.n==='takes')body=takesView('hot');
  else if(view.n==='fresh')body=takesView('fresh');
- else if(view.n==='guesses')body=guessesView();
  else if(view.n==='meets')body=meetsView();
  else if(view.n==='idcard')body=idView();
  else if(view.n==='features')body=featuresView();
@@ -1982,7 +1978,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')mnClose()});
 app.addEventListener('input',e=>{if(e.target.id==='f-text')grow(e.target);if(e.target.id==='cl-q')$('cl-res').innerHTML=clRes(e.target.value);if(e.target.id==='pm-q')$('pm-res').innerHTML=pmRes(e.target.value);if(e.target.id==='s-q'){searchPre=e.target.value;$('s-res').innerHTML=searchRes(e.target.value)}if(e.target.id==='h-q'&&e.target.value.trim()){searchPre=e.target.value;sqFocus=true;go({n:'search'})}});
 app.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='id-top'){const y=window.scrollY;if(await api('saveid',{top:t.value})){render();window.scrollTo(0,y)}}
- else if(t.id==='id-qr'){const y=window.scrollY;try{localStorage.setItem('ttIdQr',t.value)}catch(e){}render();window.scrollTo(0,y)}
+ else if(t.id==='id-qr'&&isLead()){const y=window.scrollY;try{localStorage.setItem('ttIdQr',t.value)}catch(e){}render();window.scrollTo(0,y)}
  else if(t.id==='id-pic'){const f=t.files&&t.files[0];t.value='';picCrop(f,async d=>{if(await api('saveid',{pdata:d})){toast('Photo saved');render()}})}
  else if(t.id==='id-dqr'){const f=t.files&&t.files[0];t.value='';qrJpeg(f,async d=>{if(await api('setidqr',{data:d})){toast('Default QR saved');render()}})}
 });
@@ -2196,15 +2192,13 @@ app.addEventListener('click',async e=>{
  else if(a==='legal'){legalEd='';go({n:'legal',k:b.dataset.k});window.scrollTo(0,0)}
  else if(a==='askgo'){go({n:'ask'});window.scrollTo(0,0)}
  else if(a==='swaps'){go({n:'swaps'});window.scrollTo(0,0)}
- else if(a==='guessedit'){guessEd=id;render();window.scrollTo(0,0)}
+ else if(a==='guessedit'){guessEd=id;render();const f=$('gn-clue');if(f){f.scrollIntoView({block:'center'});f.focus()}}
  else if(a==='guesscancel'){guessEd='';render()}
  else if(a==='guessst'){const y=window.scrollY;if(await api('guessstatus',{id,to:b.dataset.to})){toast(b.dataset.to==='live'?'Puzzle is live':b.dataset.to==='archived'?'Puzzle archived':'Moved to draft');render();window.scrollTo(0,y)}}
- else if(a==='guessf'){guessF=b.dataset.t;render()}
  else if(a==='partyf'){partyF=b.dataset.t;render()}
  else if(a==='takes'){go({n:'takes'});window.scrollTo(0,0)}
  else if(a==='fresh'){go({n:'fresh'});window.scrollTo(0,0)}
  else if(a==='takef'){takeF=b.dataset.t;render()}
- else if(a==='guesses'){go({n:'guesses'});window.scrollTo(0,0)}
  else if(a==='meets'){go({n:'meets'});window.scrollTo(0,0)}
  else if(a==='takenew'){if(!needUser())return;const t=g('tk-t');if(!t){toast('Write your take first');return}if(await api('takenew',{t,type:g('tk-type'),kind:b.dataset.k})){toast(b.dataset.k==='fresh'?'Fresh take posted 🍋':'Hot take posted 🌶️');render()}}
  else if(a==='takecm'){if(takeOpen.has(id))takeOpen.delete(id);else takeOpen.add(id);const y=window.scrollY;render();window.scrollTo(0,y)}
