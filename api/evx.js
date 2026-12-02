@@ -17,6 +17,9 @@ const X = k => (k.x && typeof k.x === "object" ? k.x : (k.x = {}));
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const norm = s => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 const titleOf = s => norm(String(s).split(/\s[-–—]\s|—|–/)[0]);
+const fuzz = s => norm(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, "").replace(/^(the|a|an) /, "").trim();
+const accOf = q => q.acc || (q.opts ? [q.opts[q.ans]] : []);
+const isRight = (q, t) => t !== undefined && t !== null && fuzz(t) !== "" && accOf(q).some(a => fuzz(a) === fuzz(t));
 const top = (obj, n, f) => Object.entries(obj).map(([id, v]) => ({ id, v: f(v) })).sort((a, b) => b.v - a.v).slice(0, n);
 
 /* what each member is allowed to see: never raw data like other people's answers, picks or matches */
@@ -43,14 +46,14 @@ export function evView(k, uid, admin) {
   if (k.kind === "trivia") {
     const qs = x.qs || [], ta = x.ta || {};
     v.qs = qs.map(q => {
-      const mine = uid && ta[uid] && ta[uid][q.id] !== undefined ? ta[uid][q.id] : -1;
-      return { id: q.id, q: q.q, opts: q.opts, mine, ans: (mine >= 0 || x.closed || admin) ? q.ans : -1 };
+      const t = uid && ta[uid] && ta[uid][q.id] !== undefined ? String(ta[uid][q.id]) : null, done = t !== null;
+      return { id: q.id, q: q.q, mine: t, ok: done ? isRight(q, t) : null, ans: (done || x.closed || admin) ? accOf(q)[0] : "" };
     });
     const score = {};
-    Object.keys(ta).forEach(u => { score[u] = qs.filter(q => ta[u][q.id] === q.ans).length; });
+    Object.keys(ta).forEach(u => { score[u] = qs.filter(q => isRight(q, ta[u][q.id])).length; });
     v.board = top(score, 10, s => s).map(r => ({ id: r.id, n: r.v }));
     v.players = Object.keys(ta).length; v.myScore = uid ? score[uid] || 0 : 0; v.total = qs.length;
-    if (admin) v.src = qs.map(q => [q.q, q.opts[q.ans], ...q.opts.filter((_, i) => i !== q.ans)].join(" | ")).join("\n");
+    if (admin) v.src = qs.map(q => [q.q, ...accOf(q)].join(" | ")).join("\n");
   }
   if (k.kind === "bestof") {
     const bo = x.bo || {};
@@ -74,9 +77,9 @@ export function evView(k, uid, admin) {
   if (SEASON.includes(k.kind)) {
     const gr = x.gr || {}, gl = x.gl || {};
     v.types = gTypes(k.kind);
-    v.items = (x.gi || []).map(g => {
+    v.items = (x.gi || []).filter(g => admin || !g.draft).map(g => {
       const r = gr[g.id] || {}, vals = Object.entries(r);
-      const o = { id: g.id, type: g.type, q: g.q, body: g.body || "", opts: g.opts || [], mine: uid && r[uid] !== undefined ? r[uid] : -1 };
+      const o = { draft: !!g.draft, id: g.id, type: g.type, q: g.q, body: g.body || "", opts: g.opts || [], mine: uid && r[uid] !== undefined ? r[uid] : -1 };
       if (g.type === "question") { o.ans = vals.slice(-30).map(([u, t]) => ({ id: u, t })); o.mine = uid && r[uid] ? r[uid] : ""; }
       if (g.type === "rate") { o.n = vals.length; o.avg = vals.length ? vals.reduce((s, [, a]) => s + a, 0) / vals.length : 0; }
       if (["poll", "thisthat", "ballot"].includes(g.type)) {
@@ -163,20 +166,19 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       if (lines.length > 10) bad("Up to 10 questions");
       x.qs = lines.map(l => {
         const p = l.split("|").map(s => clip(s, 100)).filter(Boolean);
-        if (p.length < 3 || p.length > 6) bad("Each line: question | right answer | wrong answer | (up to 4 wrong). Problem line: " + clip(l, 40));
-        const right = p[1], opts = shuffle(p.slice(1)), o = old.find(q => q.q === p[0]);
-        if (o && o.opts[o.ans] === right && [...o.opts].sort().join("|") === [...opts].sort().join("|")) return o;
-        return { id: o ? o.id : id8(), q: p[0], opts, ans: opts.indexOf(right) };
+        if (p.length < 2 || p.length > 6) bad("Each line: question | answer | other accepted answer (optional, up to 4). Problem line: " + clip(l, 40));
+        const o = old.find(q => q.q === p[0]);
+        return { id: o ? o.id : id8(), q: p[0], acc: p.slice(1) };
       });
       return;
     }
     if (op === "tans") {
       member(); open();
-      const q = (x.qs || []).find(z => z.id === d.q) || bad("Question not found"), i = parseInt(d.i, 10);
-      if (!(i >= 0 && i < q.opts.length)) bad("Pick an answer");
+      const q = (x.qs || []).find(z => z.id === d.q) || bad("Question not found"), t = clip(d.t, 100);
+      if (!t) bad("Type your answer first");
       x.ta = x.ta || {}; const a = x.ta[uid] || (x.ta[uid] = {});
       if (a[q.id] !== undefined) bad("You already answered this one");
-      a[q.id] = i;
+      a[q.id] = t;
       return;
     }
   }
@@ -223,7 +225,7 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
   /* ---- Seasonal events (Horror, Valentines, Pride, Women's, seasons, Other) ---- */
   if (SEASON.includes(k.kind)) {
     x.gi = x.gi || []; x.gr = x.gr || {}; x.gl = x.gl || {};
-    const item = () => x.gi.find(g => g.id === d.g) || bad("Item not found");
+    const item = () => { const g = x.gi.find(z => z.id === d.g); return (g && (!g.draft || admin)) ? g : bad("Item not found"); };
     if (op === "gadd") {
       if (!admin) bad("Admins only");
       const type = String(d.type || ""), q = clip(d.q, 160);
@@ -233,9 +235,10 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       const opts = String(d.o || "").split("\n").map(l => clip(l, 80)).filter(Boolean).slice(0, 8);
       if ((type === "poll" || type === "ballot") && opts.length < 2) bad("Add at least 2 choices, one per line");
       if (type === "thisthat" && opts.length !== 2) bad("This or that needs exactly 2 choices, one per line");
-      x.gi.unshift({ id: id8(), type, q, body: clip(d.b, 600), opts: ["poll", "thisthat", "ballot"].includes(type) ? opts : [], ts: Date.now() });
+      x.gi.unshift({ id: id8(), type, q, ...(d.draft ? { draft: true } : {}), body: clip(d.b, 600), opts: ["poll", "thisthat", "ballot"].includes(type) ? opts : [], ts: Date.now() });
       return;
     }
+    if (op === "gpub") { if (!admin) bad("Admins only"); const g = item(); if (g.draft) delete g.draft; else g.draft = true; return; }
     if (op === "gdel") { if (!admin) bad("Admins only"); item(); x.gi = x.gi.filter(g => g.id !== d.g); delete x.gr[d.g]; delete x.gl[d.g]; return; }
     if (op === "gans") {
       member(); open();
