@@ -1864,7 +1864,7 @@ export default async function handler(req, res) {
       /* ---- Seasonal events (admins): awards predictions, Wrapped, horror week, custom. Can be saved as drafts. ---- */
       case "saveevent": {
         if (!isAdmin()) bad("Admins only");
-        const title = clip(d.title, 80), desc = clip(d.desc, 3000);
+        const title = clip(d.title, 80), desc = clip(d.desc, 2000);
         const kind = EVENT_KINDS.includes(d.kind) ? d.kind : "custom";
         if (!title) bad("Give the event a name first");
         if (d.id) {
