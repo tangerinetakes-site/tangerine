@@ -11,6 +11,8 @@ const BEST_SLOTS = [
   { k: "under", label: "The underrated pick everyone should check out", n: 1 },
   { k: "more", label: "One thing from 2026 you want more of in 2027", n: 1 }
 ];
+const SEASON = ["horror", "valentines", "pride", "womens", "cozy", "spring", "summer", "fall", "custom"];
+const gTypes = kind => kind === "horror" ? ["post", "question", "rate", "poll", "thisthat", "list"] : ["post", "question", "rate", "poll", "thisthat", "ballot", "list"];
 const X = k => (k.x && typeof k.x === "object" ? k.x : (k.x = {}));
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const norm = s => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -20,18 +22,21 @@ const top = (obj, n, f) => Object.entries(obj).map(([id, v]) => ({ id, v: f(v) }
 /* what each member is allowed to see: never raw data like other people's answers, picks or matches */
 export function evView(k, uid, admin) {
   const x = X(k), on = ["predictions", "trivia", "bestof", "resolutions", "secretsanta"].includes(k.kind);
-  const v = { kind: k.kind, on, closed: !!x.closed };
-  if (!on) return v;
+  const v = { kind: k.kind, on: on || SEASON.includes(k.kind), closed: !!x.closed };
+  if (!v.on) return v;
   if (k.kind === "predictions") {
     const cats = x.cats || [], pp = x.pp || {};
+    const pickOf = (u, c) => { const a = pp[u] && pp[u][c.id]; return a === undefined ? "" : typeof a === "number" ? norm(c.opts[a]) : norm(a); };
+    const winOf = c => c.win >= 0 && c.win !== undefined ? norm(c.opts[c.win]) : c.winO ? norm(c.winO) : "";
     v.cats = cats.map(c => {
-      const counts = c.opts.map(() => 0);
-      Object.values(pp).forEach(p => { if (p && p[c.id] !== undefined && counts[p[c.id]] !== undefined) counts[p[c.id]]++; });
-      return { id: c.id, name: c.name, opts: c.opts, win: c.win === undefined ? -1 : c.win, mine: uid && pp[uid] && pp[uid][c.id] !== undefined ? pp[uid][c.id] : -1, counts };
+      const counts = c.opts.map(() => 0), oth = {};
+      Object.values(pp).forEach(p => { const a = p && p[c.id]; if (typeof a === "number" && counts[a] !== undefined) counts[a]++; else if (typeof a === "string" && a) { const key = norm(a); oth[key] = oth[key] || { t: a, n: 0 }; oth[key].n++; } });
+      const mineRaw = uid && pp[uid] ? pp[uid][c.id] : undefined;
+      return { id: c.id, name: c.name, opts: c.opts, win: c.win === undefined ? -1 : c.win, winO: c.winO || "", mine: typeof mineRaw === "number" ? mineRaw : -1, mineO: typeof mineRaw === "string" ? mineRaw : "", counts, others: Object.values(oth).sort((a, b) => b.n - a.n).slice(0, 8) };
     });
     const score = {};
-    Object.keys(pp).forEach(u => { score[u] = cats.filter(c => c.win !== undefined && c.win >= 0 && pp[u][c.id] === c.win).length; });
-    v.board = top(score, 10, s => s).filter(r => r.v > 0 || cats.some(c => c.win >= 0)).map(r => ({ id: r.id, n: r.v }));
+    Object.keys(pp).forEach(u => { score[u] = cats.filter(c => winOf(c) && pickOf(u, c) === winOf(c)).length; });
+    v.board = top(score, 10, s => s).filter(r => r.v > 0 || cats.some(c => winOf(c))).map(r => ({ id: r.id, n: r.v }));
     v.players = Object.keys(pp).length; v.myScore = uid ? score[uid] || 0 : 0;
     if (admin) v.src = cats.map(c => c.name + ": " + c.opts.join(" | ")).join("\n");
   }
@@ -62,7 +67,25 @@ export function evView(k, uid, admin) {
   if (k.kind === "resolutions") {
     const rs = x.rs || {}, all = Object.values(rs);
     v.mine = uid && rs[uid] ? rs[uid] : [];
+    v.shared = !!(uid && x.rsh && x.rsh[uid]);
+    v.cards = Object.keys(x.rsh || {}).filter(u => x.rsh[u] && rs[u]).map(u => ({ id: u, items: rs[u] }));
     v.players = all.length; v.total = all.reduce((n, l) => n + l.length, 0); v.done = all.reduce((n, l) => n + l.filter(i => i.done).length, 0);
+  }
+  if (SEASON.includes(k.kind)) {
+    const gr = x.gr || {}, gl = x.gl || {};
+    v.types = gTypes(k.kind);
+    v.items = (x.gi || []).map(g => {
+      const r = gr[g.id] || {}, vals = Object.entries(r);
+      const o = { id: g.id, type: g.type, q: g.q, body: g.body || "", opts: g.opts || [], mine: uid && r[uid] !== undefined ? r[uid] : -1 };
+      if (g.type === "question") { o.ans = vals.slice(-30).map(([u, t]) => ({ id: u, t })); o.mine = uid && r[uid] ? r[uid] : ""; }
+      if (g.type === "rate") { o.n = vals.length; o.avg = vals.length ? vals.reduce((s, [, a]) => s + a, 0) / vals.length : 0; }
+      if (["poll", "thisthat", "ballot"].includes(g.type)) {
+        const c = (g.opts || []).map(() => 0); vals.forEach(([, i]) => { if (c[i] !== undefined) c[i]++; });
+        o.total = vals.length; if (g.type !== "ballot" || x.closed || admin) o.counts = c;
+      }
+      if (g.type === "list") o.entries = (gl[g.id] || []).map(e => ({ id: e.id, by: e.by, t: e.t, own: e.by === uid }));
+      return o;
+    });
   }
   if (k.kind === "secretsanta") {
     const s = x.ss || {}, joined = s.joined || {}, me = uid ? joined[uid] : null;
@@ -97,29 +120,36 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
     if (op === "pcats") {
       if (!admin) bad("Admins only");
       const old = x.cats || [], lines = String(d.text || "").split("\n").map(l => l.trim()).filter(Boolean);
-      if (lines.length > 30) bad("Up to 30 categories");
+      if (lines.length > 5) bad("Up to 5 categories");
       x.cats = lines.map(l => {
         const i = l.indexOf(":"); if (i < 1) bad("Each line needs a category, a colon and the nominees: Best Picture: A | B | C");
         const name = clip(l.slice(0, i), 60), opts = l.slice(i + 1).split("|").map(o => clip(o, 60)).filter(Boolean).slice(0, 10);
         if (opts.length < 2) bad("'" + name + "' needs at least 2 nominees");
         const o = old.find(c => c.name === name);
-        return { id: o ? o.id : id8(), name, opts, ...(o && o.win !== undefined && o.opts.join("|") === opts.join("|") ? { win: o.win } : {}) };
+        const same = o && o.opts.join("|") === opts.join("|");
+      return { id: o ? o.id : id8(), name, opts, ...(same && o.win !== undefined ? { win: o.win } : {}), ...(o && o.winO ? { winO: o.winO } : {}) };
       });
       return;
     }
     if (op === "pwin") {
       if (!admin) bad("Admins only");
-      const c = (x.cats || []).find(z => z.id === d.c) || bad("Category not found"), i = parseInt(d.i, 10);
+      const c = (x.cats || []).find(z => z.id === d.c) || bad("Category not found");
+      if (d.o !== undefined && String(d.o).trim()) { c.winO = clip(d.o, 60); delete c.win; return; }
+      const i = parseInt(d.i, 10);
       if (!(i >= 0 && i < c.opts.length)) bad("Pick a nominee");
-      if (c.win === i) delete c.win; else c.win = i;
+      delete c.winO; if (c.win === i) delete c.win; else c.win = i;
       return;
     }
+    if (op === "pclear") { if (!admin) bad("Admins only"); const c = (x.cats || []).find(z => z.id === d.c) || bad("Category not found"); delete c.win; delete c.winO; return; }
     if (op === "ppick") {
       member(); open();
-      const c = (x.cats || []).find(z => z.id === d.c) || bad("Category not found"), i = parseInt(d.i, 10);
-      if (c.win !== undefined) bad("This category already has a winner");
-      if (!(i >= 0 && i < c.opts.length)) bad("Pick a nominee");
+      const c = (x.cats || []).find(z => z.id === d.c) || bad("Category not found");
+      if (c.win !== undefined || c.winO) bad("This category already has a winner");
       x.pp = x.pp || {}; const p = x.pp[uid] || (x.pp[uid] = {});
+      const typed = d.o !== undefined ? clip(d.o, 60) : "";
+      if (d.o !== undefined) { if (!typed) bad("Type your pick first"); p[c.id] = typed; return; }
+      const i = parseInt(d.i, 10);
+      if (!(i >= 0 && i < c.opts.length)) bad("Pick a nominee");
       if (p[c.id] === i) delete p[c.id]; else p[c.id] = i;
       return;
     }
@@ -130,7 +160,7 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
     if (op === "tqs") {
       if (!admin) bad("Admins only");
       const old = x.qs || [], lines = String(d.text || "").split("\n").map(l => l.trim()).filter(Boolean);
-      if (lines.length > 50) bad("Up to 50 questions");
+      if (lines.length > 10) bad("Up to 10 questions");
       x.qs = lines.map(l => {
         const p = l.split("|").map(s => clip(s, 100)).filter(Boolean);
         if (p.length < 3 || p.length > 6) bad("Each line: question | right answer | wrong answer | (up to 4 wrong). Problem line: " + clip(l, 40));
@@ -175,11 +205,62 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       x.rs[uid] = items.map(t => ({ t, done: !!(old.find(o => o.t === t) || {}).done }));
       return;
     }
+    if (op === "rshare") {
+      member();
+      if (!(x.rs && x.rs[uid])) bad("Write your resolutions first");
+      x.rsh = x.rsh || {}; if (x.rsh[uid]) delete x.rsh[uid]; else x.rsh[uid] = 1;
+      return;
+    }
     if (op === "rtick") {
       member();
       const l = (x.rs && x.rs[uid]) || bad("Write your resolutions first"), i = parseInt(d.i, 10);
       if (!l[i]) bad("Resolution not found");
       l[i].done = !l[i].done;
+      return;
+    }
+  }
+
+  /* ---- Seasonal events (Horror, Valentines, Pride, Women's, seasons, Other) ---- */
+  if (SEASON.includes(k.kind)) {
+    x.gi = x.gi || []; x.gr = x.gr || {}; x.gl = x.gl || {};
+    const item = () => x.gi.find(g => g.id === d.g) || bad("Item not found");
+    if (op === "gadd") {
+      if (!admin) bad("Admins only");
+      const type = String(d.type || ""), q = clip(d.q, 160);
+      if (!gTypes(k.kind).includes(type)) bad("That type is not available here");
+      if (!q) bad("Write the post, question or title first");
+      if (x.gi.length >= 30) bad("Up to 30 items");
+      const opts = String(d.o || "").split("\n").map(l => clip(l, 80)).filter(Boolean).slice(0, 8);
+      if ((type === "poll" || type === "ballot") && opts.length < 2) bad("Add at least 2 choices, one per line");
+      if (type === "thisthat" && opts.length !== 2) bad("This or that needs exactly 2 choices, one per line");
+      x.gi.unshift({ id: id8(), type, q, body: clip(d.b, 600), opts: ["poll", "thisthat", "ballot"].includes(type) ? opts : [], ts: Date.now() });
+      return;
+    }
+    if (op === "gdel") { if (!admin) bad("Admins only"); item(); x.gi = x.gi.filter(g => g.id !== d.g); delete x.gr[d.g]; delete x.gl[d.g]; return; }
+    if (op === "gans") {
+      member(); open();
+      const g = item(), r = x.gr[g.id] || (x.gr[g.id] = {});
+      if (g.type === "question") { const t = clip(d.t, 500); if (!t) bad("Write your answer first"); r[uid] = t; return; }
+      if (g.type === "rate") { const n = parseInt(d.n, 10); if (!(n >= 1 && n <= 5)) bad("Pick 1 to 5"); if (r[uid] === n) delete r[uid]; else r[uid] = n; return; }
+      if (["poll", "thisthat", "ballot"].includes(g.type)) { const i = parseInt(d.i, 10); if (!(i >= 0 && i < g.opts.length)) bad("Pick a choice"); if (r[uid] === i) delete r[uid]; else r[uid] = i; return; }
+      bad("Nothing to answer here");
+    }
+    if (op === "gladd") {
+      member(); open();
+      const g = item(); if (g.type !== "list") bad("Not a shared list");
+      const t = clip(d.t, 120); if (!t) bad("Write your entry first");
+      const l = x.gl[g.id] || (x.gl[g.id] = []);
+      if (l.length >= 100) bad("This list is full");
+      if (l.filter(e => e.by === uid).length >= 10) bad("Up to 10 entries each");
+      l.push({ id: id8(), by: uid, t, ts: Date.now() });
+      return;
+    }
+    if (op === "gldel") {
+      member();
+      const g = item(), l = x.gl[g.id] || [], e = l.find(z => z.id === d.e);
+      if (!e) bad("Entry not found");
+      if (e.by !== uid && !admin) bad("Only the person who added it can remove it");
+      x.gl[g.id] = l.filter(z => z.id !== d.e);
       return;
     }
   }
@@ -251,7 +332,9 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
 export function evPurge(db, id) {
   (db.events || []).forEach(k => {
     const x = k.x; if (!x) return;
-    if (x.pp) delete x.pp[id]; if (x.ta) delete x.ta[id]; if (x.bo) delete x.bo[id]; if (x.rs) delete x.rs[id];
+    if (x.pp) delete x.pp[id]; if (x.ta) delete x.ta[id]; if (x.bo) delete x.bo[id]; if (x.rs) delete x.rs[id]; if (x.rsh) delete x.rsh[id];
+    Object.values(x.gr || {}).forEach(r => { delete r[id]; });
+    Object.keys(x.gl || {}).forEach(g => { x.gl[g] = x.gl[g].filter(e => e.by !== id); });
     const s = x.ss; if (s) {
       delete s.joined[id]; delete s.gifts[id]; delete s.thanks[id];
       if (s.matched && (s.pairs[id] || Object.values(s.pairs).includes(id))) { s.pairs = {}; s.matched = false; s.gifts = {}; s.thanks = {}; s.revealed = false; }
