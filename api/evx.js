@@ -24,7 +24,7 @@ const titleOf = s => norm(String(s).split(/\s[-–—]\s|—|–/)[0]);
 const fuzz = s => norm(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, "").replace(/^(the|a|an) /, "").trim();
 const accOf = q => q.acc || (q.opts ? [q.opts[q.ans]] : []);
 const isRight = (q, t) => t !== undefined && t !== null && fuzz(t) !== "" && accOf(q).some(a => fuzz(a) === fuzz(t));
-/* plain-text summary of what one member did in an event, used for sharing on Home and on their profile */
+/* plain-text summary of what one member did in an event, used for sharing on their profile */
 function summ(k, uid) {
   const x = X(k), L = [];
   if (k.kind === "predictions") {
@@ -58,7 +58,18 @@ function summ(k, uid) {
 }
 const top = (obj, n, f) => Object.entries(obj).map(([id, v]) => ({ id, v: f(v) })).sort((a, b) => b.v - a.v).slice(0, n);
 
-/* what each member is allowed to see: never raw data like other people's answers, picks or matches */
+/* Secret Santa assignment: one circle, each person gives to the next. The order comes from a seed saved with the event,
+   so everyone sees the same result without the admin matching anyone. It is saved ("frozen") the first time giving is used. */
+const hs = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return h >>> 0; };
+const ssCircle = (ids, seed, t) => {
+  if (ids.length < 3) return {};
+  const a = ids.slice().sort((p, q) => hs(seed + ":" + t + ":" + p) - hs(seed + ":" + t + ":" + q) || (p < q ? -1 : 1)), pairs = {};
+  a.forEach((g, i) => { pairs[g] = a[(i + 1) % a.length]; });
+  return pairs;
+};
+const ssGifts = (s, u) => { const g = s.gifts && s.gifts[u]; return Array.isArray(g) ? g : g ? [g] : []; };
+
+/* what each member is allowed to see: never raw data like other people's answers, picks or wishes */
 export function evView(k, uid, admin) {
   const x = X(k), on = ["predictions", "trivia", "bestof", "resolutions", "secretsanta", "wrapped"].includes(k.kind);
   const v = { kind: k.kind, on: on || SEASON.includes(k.kind), closed: !!x.closed };
@@ -127,34 +138,40 @@ export function evView(k, uid, admin) {
     });
   }
   if (k.kind === "secretsanta") {
+    /* three steps, each opened by a date or by the admin pressing "allow now":
+       1) wishlist  2) giving (you see only the wishlist of the person you were assigned)  3) receiving, then the reveal of who your Santa was */
     const s = x.ss || {}, joined = s.joined || {}, me = uid ? joined[uid] : null;
+    const nowT = Date.now(), giveOk = !!s.giveOn || (!!s.giveAt && nowT >= s.giveAt), recvOk = !!s.recvOn || (!!s.recvAt && nowT >= s.recvAt), rev = !!s.revealed || (!!s.revealAt && nowT >= s.revealAt);
+    const frozen = !!(s.pairs && Object.keys(s.pairs).length), pairs = frozen ? s.pairs : ssCircle(Object.keys(joined), s.seed || "", 0);
+    const pick = r => ({ c: r.c, t: r.t, why: r.why });
     v.cats = SS_CATS;
-    v.joined = Object.keys(joined).length; v.matched = !!s.matched; v.revealed = !!s.revealed;
+    v.joined = Object.keys(joined).length; v.giveOk = giveOk; v.recvOk = recvOk; v.revealed = rev;
+    v.giveAt = s.giveAt || 0; v.recvAt = s.recvAt || 0; v.revealAt = s.revealAt || 0;
     v.me = me ? { wants: wantsOf(me), never: me.never } : null;
-    if (uid && s.matched && me) {
-      const to = s.pairs && s.pairs[uid], r = to && joined[to];
-      v.to = r ? { id: to, wants: wantsOf(r), never: r.never } : null;
-      v.gift = s.gifts && s.gifts[uid] ? s.gifts[uid] : null;
-      const from = Object.keys(s.pairs || {}).find(g => s.pairs[g] === uid);
-      const got = from && s.gifts && s.gifts[from];
-      if (got && v.gift) v.got = { c: got.c, t: got.t, why: got.why, from: s.revealed ? from : "" };
-      else if (got) v.waiting = true;
-      if (v.gift) { const ag = (s.agifts || []).find(a => a.id === (s.mix || {})[uid]); v.bonus = ag ? { c: ag.c, t: ag.t, why: ag.why } : null; }
+    if (uid && me) {
+      const toId = pairs[uid], r = toId && joined[toId];
+      v.to = giveOk && r ? { id: toId, wants: wantsOf(r), never: r.never } : null;
+      v.needMore = giveOk && !r;
+      v.gift = ssGifts(s, uid).map(pick);
+      const from = Object.keys(pairs).find(g => pairs[g] === uid), got = from ? ssGifts(s, from) : [];
+      if (recvOk && v.gift.length && got.length) v.got = { from: rev ? from : "", items: got.map(pick) };
+      else if (recvOk && got.length) v.waiting = true;
+      if (recvOk) { const ag = (s.agifts || []).find(a => a.id === (s.mix || {})[uid]); v.bonus = ag ? pick(ag) : null; }
       v.thanks = s.thanks && s.thanks[uid] ? s.thanks[uid] : "";
-      if (s.revealed && from) v.santa = from;
+      if (rev && from) v.santa = from;
     }
     const sh = s.share || {}; v.shares = [];
     Object.keys(sh).forEach(u => {
       const f = sh[u], m = joined[u]; if (!f || !m) return;
-      const o = { id: u }, from = Object.keys(s.pairs || {}).find(g => s.pairs[g] === u), got = from && s.gifts && s.gifts[from], mine = s.gifts && s.gifts[u];
+      const o = { id: u }, from = Object.keys(pairs).find(g => pairs[g] === u), got = from ? ssGifts(s, from) : [], mine = ssGifts(s, u);
       if (f.wish) o.wish = wantsOf(m);
-      if (f.got && got && mine) o.got = { c: got.c, t: got.t, why: got.why, from: s.revealed ? from : "" };
+      if (f.got && recvOk && got.length && mine.length) o.got = { from: rev ? from : "", items: got.map(pick) };
       if (f.thanks && s.thanks && s.thanks[u]) o.thanks = s.thanks[u];
-      if (f.sent && s.revealed && mine) o.sent = { c: mine.c, t: mine.t, why: mine.why };
+      if (f.sent && rev && mine.length) o.sent = { to: pairs[u] || "", items: mine.map(pick) };
       if (Object.keys(o).length > 1) v.shares.push(o);
     });
     v.myShare = uid && sh[uid] ? sh[uid] : {};
-    if (admin) { v.gifts = Object.keys(s.gifts || {}).length; v.thanksN = Object.keys(s.thanks || {}).length; v.agifts = s.agifts || []; v.mixed = Object.keys(s.mix || {}).length; }
+    if (admin) { v.manual = { give: !!s.giveOn, recv: !!s.recvOn, rev: !!s.revealed }; v.frozen = frozen; v.gifts = Object.keys(s.gifts || {}).filter(u => ssGifts(s, u).length).length; v.thanksN = Object.keys(s.thanks || {}).length; v.agifts = s.agifts || []; v.mixed = Object.keys(s.mix || {}).length; }
   }
   if (k.kind === "wrapped") {
     v.pub = Object.keys(x.sh || {}).map(u => ({ id: u, y: x.sh[u] }));
@@ -203,7 +220,7 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
         if (opts.length < 2) bad("'" + name + "' needs at least 2 nominees");
         const o = old.find(c => c.name === name);
         const same = o && o.opts.join("|") === opts.join("|");
-      return { id: o ? o.id : id8(), name, opts, ...(same && o.win !== undefined ? { win: o.win } : {}), ...(o && o.winO ? { winO: o.winO } : {}) };
+        return { id: o ? o.id : id8(), name, opts, ...(same && o.win !== undefined ? { win: o.win } : {}), ...(o && o.winO ? { winO: o.winO } : {}) };
       });
       return;
     }
@@ -341,55 +358,64 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
     }
   }
 
-  /* ---- Secret Santa ---- */
+  /* ---- Secret Santa: wishlist first, then giving opens, then receiving opens (each by date or by the admin).
+          Everyone is assigned one person automatically and sends them 1 to 3 recommendations. ---- */
   if (k.kind === "secretsanta") {
-    const s = x.ss || (x.ss = { joined: {}, pairs: {}, gifts: {}, thanks: {}, matched: false, revealed: false });
+    const s = x.ss || (x.ss = { joined: {}, pairs: {}, gifts: {}, thanks: {}, revealed: false });
+    s.joined = s.joined || {}; s.gifts = s.gifts || {}; s.thanks = s.thanks || {};
+    const giveOk = () => !!s.giveOn || (!!s.giveAt && Date.now() >= s.giveAt);
+    const recvOk = () => !!s.recvOn || (!!s.recvAt && Date.now() >= s.recvAt);
+    const rev = () => !!s.revealed || (!!s.revealAt && Date.now() >= s.revealAt);
+    const isFrozen = () => !!(s.pairs && Object.keys(s.pairs).length);
+    const freeze = () => {
+      if (isFrozen()) return;
+      const ids = Object.keys(s.joined);
+      if (ids.length < 3) bad("You need at least 3 people with wishlists before giving can start");
+      s.seed = s.seed || id8();
+      let best = null;
+      for (let t = 0; t < 60 && !best; t++) {
+        const p = ssCircle(ids, s.seed, t);
+        if (!ids.some(g => blocked(g, p[g]) || blocked(p[g], g))) best = p;
+      }
+      if (!best) bad("Could not find an assignment that avoids blocked people");
+      s.pairs = best;
+    };
+    const from = u => Object.keys(s.pairs || {}).find(g => s.pairs[g] === u);
+    const mineN = () => ssGifts(s, uid).length;
     if (op === "ssjoin") {
       member(); open();
-      if (s.matched) bad("Matching already happened, so new people cannot join");
+      if (isFrozen() || giveOk()) bad("Giving has started, so wishlists are closed to new people. You can still ask the admin to reset.");
       const wants = (Array.isArray(d.wants) ? d.wants : []).slice(0, 3).map(w => ({ c: SS_CATS.includes(w && w.c) ? w.c : "Other", t: clip(w && w.t, 120) })).filter(w => w.t);
       if (!wants.length) bad("Tell your Santa at least one thing you would like to receive");
+      s.seed = s.seed || id8();
       s.joined[uid] = { wants, never: clip(d.never, 200), ts: Date.now() };
       return;
     }
     if (op === "ssleave") {
       member();
-      if (s.matched) bad("Matching already happened");
+      if (isFrozen() || giveOk()) bad("Giving has started, so you cannot leave now");
       delete s.joined[uid];
-      return;
-    }
-    if (op === "ssmatch") {
-      if (!admin) bad("Admins only");
-      const ids = Object.keys(s.joined);
-      if (ids.length < 3) bad("You need at least 3 people to match");
-      let best = null;
-      for (let t = 0; t < 60 && !best; t++) {
-        const a = shuffle(ids), pairs = {};
-        a.forEach((g, i) => { pairs[g] = a[(i + 1) % a.length]; });
-        if (!a.some(g => blocked(g, pairs[g]))) best = pairs;
-      }
-      if (!best) bad("Could not find a match that avoids blocked people. Try again.");
-      s.pairs = best; s.matched = true; s.gifts = {}; s.thanks = {}; s.mix = {}; s.revealed = false;
-      return;
-    }
-    if (op === "ssreset") {
-      if (!admin) bad("Admins only");
-      s.pairs = {}; s.matched = false; s.gifts = {}; s.thanks = {}; s.mix = {}; s.revealed = false;
       return;
     }
     if (op === "ssgift") {
       member(); open();
-      if (!s.matched || !s.pairs[uid]) bad("You have no match yet");
-      const c = SS_CATS.includes(d.c) ? d.c : "Other", t = clip(d.t, 160), why = clip(d.why, 300);
-      if (!t) bad("Write what you recommend first");
-      if (!why) bad("Add a message on why you picked it");
-      s.gifts[uid] = { c, t, why, ts: Date.now() };
+      if (!giveOk()) bad("Giving is not open yet");
+      if (!s.joined[uid]) bad("Add your wishlist first");
+      freeze();
+      if (!s.pairs[uid]) bad("You were not part of the assignment");
+      const recs = (Array.isArray(d.recs) ? d.recs : []).slice(0, 3).map(r => ({ c: SS_CATS.includes(r && r.c) ? r.c : "Other", t: clip(r && r.t, 160), why: clip(r && r.why, 300) })).filter(r => r.t);
+      if (!recs.length) bad("Send at least one recommendation (up to 3)");
+      if (recs.some(r => !r.why)) bad("For each recommendation, say why you picked it and what it is about (a short premise)");
+      const old = ssGifts(s, uid);
+      recs.forEach(r => { const o = old.find(z => z.t === r.t); r.id = o ? o.id : id8(); });
+      s.gifts[uid] = recs;
       return;
     }
     if (op === "ssthanks") {
       member();
-      const from = Object.keys(s.pairs || {}).find(g => s.pairs[g] === uid);
-      if (!from || !s.gifts[from] || !s.gifts[uid]) bad("You can open your gift after you send yours");
+      if (!recvOk()) bad("Picks are not open yet");
+      const f = from(uid);
+      if (!f || !ssGifts(s, f).length || !mineN()) bad("You can open your picks after you send yours");
       const t = clip(d.t, 400);
       if (!t) bad("Write what you thought first");
       s.thanks[uid] = t;
@@ -397,21 +423,22 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
     }
     if (op === "sshare") {
       member();
-      const kk = String(d.k || ""), me = s.joined[uid];
+      const kk = String(d.k || "");
       if (!["wish", "got", "thanks", "sent"].includes(kk)) bad("Nothing to share");
-      if (!me) bad("Join Secret Santa first");
-      const from = Object.keys(s.pairs || {}).find(g => s.pairs[g] === uid);
-      if (kk === "got" && !(from && s.gifts[from] && s.gifts[uid])) bad("Open your gift first");
+      if (!s.joined[uid]) bad("Add your wishlist first");
+      const f = from(uid);
+      if (kk === "got" && !(recvOk() && f && ssGifts(s, f).length && mineN())) bad("Open your picks first");
       if (kk === "thanks" && !s.thanks[uid]) bad("Write your thoughts first");
-      if (kk === "sent" && !(s.revealed && s.gifts[uid])) bad("You can share this after the reveal");
-      s.share = s.share || {}; const f = s.share[uid] || (s.share[uid] = {});
-      if (f[kk]) delete f[kk]; else f[kk] = 1;
+      if (kk === "sent" && !(rev() && mineN())) bad("You can share this after the reveal");
+      s.share = s.share || {}; const sf = s.share[uid] || (s.share[uid] = {});
+      if (sf[kk]) delete sf[kk]; else sf[kk] = 1;
       return;
     }
+    /* Surprise Santa: extra picks from the admin, handed out at random. Also a fallback if someone's Santa sends little. */
     if (op === "ssadd") {
       if (!admin) bad("Admins only");
       s.agifts = s.agifts || [];
-      if (s.agifts.length >= 10) bad("Up to 10 team gifts");
+      if (s.agifts.length >= 10) bad("Up to 10 surprise gifts");
       const c = SS_CATS.includes(d.c) ? d.c : "Other", t = clip(d.t, 160), why = clip(d.why, 300);
       if (!t) bad("Write the recommendation first");
       s.agifts.push({ id: id8(), c, t, why });
@@ -425,15 +452,39 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
     if (op === "ssmix") {
       if (!admin) bad("Admins only");
       const g = s.agifts || [], ids = shuffle(Object.keys(s.joined));
-      if (!g.length) bad("Add at least one team gift first");
+      if (!g.length) bad("Add at least one surprise gift first");
       if (!ids.length) bad("Nobody has joined yet");
       s.mix = {}; shuffle(g).slice(0, ids.length).forEach((a, i) => { s.mix[ids[i]] = a.id; });
       return;
     }
+    /* schedule: when giving opens, when picks open, when members see who their Secret Santa was. Empty = not scheduled. */
+    if (op === "ssdates") {
+      if (!admin) bad("Admins only");
+      const a = Number(d.give) || 0, b = Number(d.recv) || 0, c = Number(d.reveal) || 0;
+      if (a && b && b < a) bad("Picks cannot open before giving opens");
+      if (b && c && c < b) bad("The reveal must be on or after the day picks open");
+      if (a && c && c < a) bad("The reveal must be on or after the day giving opens");
+      s.giveAt = a > 0 ? a : 0; s.recvAt = b > 0 ? b : 0; s.revealAt = c > 0 ? c : 0;
+      return;
+    }
+    /* admin override: open or close a step right now. Opening giving also saves the assignment. */
+    if (op === "ssphase") {
+      if (!admin) bad("Admins only");
+      const kk = String(d.k || "");
+      if (kk === "give") { if (!s.giveOn) freeze(); s.giveOn = !s.giveOn; }
+      else if (kk === "recv") s.recvOn = !s.recvOn;
+      else bad("Nothing to change");
+      return;
+    }
     if (op === "ssreveal") {
       if (!admin) bad("Admins only");
-      if (!s.matched) bad("Match everyone first");
       s.revealed = !s.revealed;
+      return;
+    }
+    /* admin: start over (wishlists stay, assignments, gifts and thank-yous are cleared) */
+    if (op === "ssreset") {
+      if (!admin) bad("Admins only");
+      s.pairs = {}; s.gifts = {}; s.thanks = {}; s.mix = {}; s.revealed = false; s.giveOn = false; s.recvOn = false; s.seed = id8();
       return;
     }
   }
@@ -448,8 +499,9 @@ export function evPurge(db, id) {
     Object.values(x.gr || {}).forEach(r => { delete r[id]; });
     Object.keys(x.gl || {}).forEach(g => { x.gl[g] = x.gl[g].filter(e => e.by !== id); });
     const s = x.ss; if (s) {
-      delete s.joined[id]; delete s.gifts[id]; delete s.thanks[id]; if (s.mix) delete s.mix[id]; if (s.share) delete s.share[id];
-      if (s.matched && (s.pairs[id] || Object.values(s.pairs).includes(id))) { s.pairs = {}; s.matched = false; s.gifts = {}; s.thanks = {}; s.mix = {}; s.revealed = false; }
+      if (s.joined) delete s.joined[id];
+      if (s.gifts) delete s.gifts[id]; if (s.thanks) delete s.thanks[id]; if (s.mix) delete s.mix[id]; if (s.share) delete s.share[id];
+      if (s.pairs && (s.pairs[id] || Object.values(s.pairs).includes(id))) { s.pairs = {}; s.gifts = {}; s.thanks = {}; s.mix = {}; s.revealed = false; s.seed = Math.random().toString(36).slice(2, 10); }
     }
   });
 }
