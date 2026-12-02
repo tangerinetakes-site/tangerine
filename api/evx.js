@@ -5,7 +5,7 @@
 const BEST_SLOTS = [
   { k: "tv", label: "Top 5 movies or shows of 2026, ranked", n: 5 },
   { k: "bk", label: "Top 3 books of 2026", n: 3 },
-  { k: "gm", label: "The game you played the most", n: 1 },
+  { k: "gm", label: "Top 3 games of 2026", n: 3 },
   { k: "song", label: "The song or album you played the most", n: 1 },
   { k: "over", label: "Your most overrated pick of 2026", n: 1 },
   { k: "under", label: "The underrated pick everyone should check out", n: 1 },
@@ -68,6 +68,23 @@ const inEv = (k, u) => {
   return summ(k, u).length > 0;
 };
 
+/* everyone who is in the event: pressed Join (and did not leave) or already took part before Join existed */
+const memberIds = k => {
+  const x = X(k), set = new Set();
+  Object.keys(x.jn || {}).forEach(u => { if (x.jn[u]) set.add(u); });
+  [x.pp, x.ta, x.bo, x.rs, x.ss && x.ss.joined].forEach(o => Object.keys(o || {}).forEach(u => set.add(u)));
+  Object.values(x.gr || {}).forEach(r => Object.keys(r || {}).forEach(u => set.add(u)));
+  Object.values(x.gl || {}).forEach(l => (l || []).forEach(e => set.add(e.by)));
+  return [...set].filter(u => inEv(k, u));
+};
+/* started = did anything. unfinished = joined but still has something to do (used for the nudge). */
+const started = (k, u) => (k.kind === "secretsanta" ? !!(X(k).ss && X(k).ss.joined && X(k).ss.joined[u]) : summ(k, u).length > 0);
+const unfinished = (k, u) => {
+  if (!started(k, u)) return true;
+  if (k.kind === "secretsanta") { const s = X(k).ss || {}; return (!!s.giveOn || (!!s.giveAt && Date.now() >= s.giveAt)) && !ssGifts(s, u).length; }
+  return false;
+};
+
 /* Secret Santa flow: join = send your wishlist (it locks the moment giving opens). When the admin opens giving (date or button) everyone is
    assigned a person and sees that person's wishlist, then sends them 1 to 3 recommendations (locked the moment gifts are delivered).
    When the admin delivers gifts (date or button) each person receives theirs, plus a surprise gift from the team matched to their wishlist.
@@ -107,6 +124,17 @@ export function evView(k, uid, admin) {
   v.hasHow = !!x.how;
   v.how = (admin || inEv(k, uid)) ? (x.how || "") : "";
   v.joinN = Object.values(x.jn || {}).filter(Boolean).length;
+  { /* NEW: live participation summary for everyone, member list and nudge info */
+    const ids = k.kind === "wrapped" ? [] : memberIds(k), did = ids.filter(u => started(k, u)).length;
+    v.part = { joined: ids.length, done: did, left: ids.length - did };
+    v.pin = x.pin || null;
+    const fresh = x.nudgeAt && Date.now() - x.nudgeAt < 14 * 864e5;
+    v.nudge = fresh && uid && !admin && inEv(k, uid) && unfinished(k, uid) ? (x.nudgeMsg || "Please finish what you started in this event.") : "";
+    if (admin) {
+      v.nudgeAt = x.nudgeAt || 0; v.unfinished = ids.filter(u => unfinished(k, u)).length;
+      v.members = ids.slice(0, 300).map(u => ({ id: u, ts: x.jn && x.jn[u] > 1 ? x.jn[u] : 0, done: started(k, u) })).sort((a, b) => (a.ts || 9e15) - (b.ts || 9e15));
+    }
+  }
   if (k.kind === "predictions") {
     const cats = x.cats || [], pp = x.pp || {};
     const pickOf = (u, c) => { const a = pp[u] && pp[u][c.id]; return a === undefined ? "" : typeof a === "number" ? norm(c.opts[a]) : norm(a); };
@@ -183,6 +211,7 @@ export function evView(k, uid, admin) {
     v.cats = SS_CATS;
     v.joined = Object.keys(joined).length; v.giveOk = giveOk; v.recvOk = recvOk; v.revealed = rev;
     v.giveAt = s.giveAt || 0; v.recvAt = s.recvAt || 0; v.revealAt = s.revealAt || 0;
+    v.budget = s.budget || ""; /* NEW: gift limit note shown to members */
     v.me = me ? { wants: wantsOf(me), never: me.never } : null;
     if (uid && me) {
       const toId = pairs[uid], r = toId && joined[toId];
@@ -235,11 +264,24 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
   const open = () => { if (x.closed) bad("This is closed"); };
 
   /* NEW: admin writes the long "how to take part / how it works" text, members join and leave */
-  if (op === "ehow") { if (!admin) bad("Admins only"); x.how = clip(d.text, 4000); return; }
+  if (op === "ehow") { if (!admin) bad("Admins only"); x.how = clip(d.text, 6000); return; }
+  if (op === "enudge") { if (!admin) bad("Admins only"); x.nudgeAt = Date.now(); x.nudgeMsg = clip(d.t, 160); return; }
+  if (op === "epin") {
+    if (!admin) bad("Admins only");
+    if (d.on) x.pin = { at: Number(d.at) > 0 ? Number(d.at) : 0, label: clip(d.label, 60) }; else delete x.pin;
+    return;
+  }
+  if (op === "eremove") {
+    if (!admin) bad("Admins only");
+    const u = String(d.u || ""); if (!u) bad("Pick a member");
+    x.jn = x.jn || {}; x.jn[u] = 0; /* they are out; their answers are kept and they can join again */
+    if (x.ss && x.ss.joined && !(x.ss.pairs && Object.keys(x.ss.pairs).length)) delete x.ss.joined[u]; /* Secret Santa: assignments stay once giving has started */
+    return;
+  }
   if (op === "ejoin") {
     member();
     x.jn = x.jn || {};
-    x.jn[uid] = inEv(k, uid) ? 0 : 1; /* join, or leave (their answers are kept) */
+    x.jn[uid] = inEv(k, uid) ? 0 : Date.now(); /* join (saves the time), or leave (their answers are kept) */
     return;
   }
   /* NEW: members must join before they can take part (admins are always in) */
@@ -523,6 +565,12 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       if (b && c && c < b) bad("The reveal must be on or after the day picks open");
       if (a && c && c < a) bad("The reveal must be on or after the day giving opens");
       s.giveAt = a > 0 ? a : 0; s.recvAt = b > 0 ? b : 0; s.revealAt = c > 0 ? c : 0;
+      return;
+    }
+    /* NEW: gift limit note ("No spending", "Up to $10"). Empty = none. */
+    if (op === "ssbudget") {
+      if (!admin) bad("Admins only");
+      s.budget = clip(d.t, 60);
       return;
     }
     /* admin override: open or close a step right now. Opening giving also saves the assignment. */
