@@ -78,23 +78,7 @@ async function save(db, raw) {
   if (Object.keys(now).length) await redis.mset(now);
 }
 
-/* NEW: scheduled publishing. A Times draft (piece or flipbook) with a publishAt time goes live the first time
-   anyone loads the site after that time. Returns true if anything changed, so the caller saves. */
-function promoteScheduled(db) {
-  const now = Date.now();
-  let changed = false;
-  db.tposts.forEach(x => {
-    if (!x.draft || !x.publishAt || x.publishAt > now) return;
-    if (x.text) { delete x.draft; x.ts = x.publishAt; }
-    delete x.publishAt; changed = true;
-  });
-  db.flipbooks.forEach(x => {
-    if (!x.draft || !x.publishAt || x.publishAt > now) return;
-    if ((x.pages || []).length >= 2) { delete x.draft; x.ts = x.publishAt; }
-    delete x.publishAt; changed = true;
-  });
-  return changed;
-}
+/* CHANGED: scheduled publishing was removed. Times pieces and flipbooks are either a draft or published. */
 
 /* CHANGED: "Internet" added so it matches the category list on the site */
 const TYPES = ["Movie","Documentary","Book","Game","Show","Anime","Music","Musical","Internet","Other"];
@@ -492,8 +476,6 @@ export default async function handler(req, res) {
   let loaded;
   try { loaded = await load(); } catch (e) { console.error("Storage error:", e.message); return send({ error: "Storage is not set up yet" }); }
   const { db, raw } = loaded;
-  /* NEW: scheduled Times drafts go live here, the first time anyone loads the site after their publish time */
-  const promoted = promoteScheduled(db);
 
   const auth = (req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
   let uid = null;
@@ -505,7 +487,7 @@ export default async function handler(req, res) {
   const extra = {};
   const mails = [];
   const F = id => db.features.find(f => f.id === id) || bad("Piece not found");
-  let dirty = promoted || (a !== "state" && a !== "read" && a !== "club" && a !== "tpage" && a !== "tpagedrop");
+  let dirty = (a !== "state" && a !== "read" && a !== "club" && a !== "tpage" && a !== "tpagedrop");
   const C = id => db.clubs.find(c => c.id === id) || bad("Club not found");
   const me = () => (uid && U(db, uid)) || bad("Log in first");
   const P = id => db.posts.find(p => p.id === id) || bad("Post not found");
@@ -897,7 +879,8 @@ export default async function handler(req, res) {
         db.guesses.forEach(x => { x.solved = (x.solved || []).filter(k => k.by !== id); if (x.tries) delete x.tries[id]; });
         db.meets = db.meets.filter(x => x.by !== id);
         db.meets.forEach(x => { x.going = (x.going || []).filter(k => k !== id); x.comments = (x.comments || []).filter(c => c.by !== id); if (gone.has(x.club)) x.club = ""; });
-        db.challenges.forEach(x => { if (x.prog) delete x.prog[id]; });         evPurge(db, id);
+        db.challenges.forEach(x => { if (x.prog) delete x.prog[id]; });
+        evPurge(db, id);
         db.msgs = db.msgs.filter(x => x.from !== id && x.to !== id);
         db.reports = db.reports.filter(r => r.by !== id && (db.posts.some(p => p.id === r.pid) || db.tposts.some(p => p.id === r.pid) || db.flipbooks.some(p => p.id === r.pid) || db.takes.some(p => p.id === r.pid)));
         db.suspended = db.suspended.filter(x => x !== id);
@@ -959,6 +942,8 @@ export default async function handler(req, res) {
         const head = clip(d.head, 200), body = clip(d.body, 3000), about = clip(d.about, 3000);
         const joinHead = clip(d.joinHead, 100), joinBody = clip(d.joinBody, 500), joinEmail = clip(d.joinEmail, 120).toLowerCase();
         const abHead = clip(d.abHead, 100), abBody = clip(d.abBody, 500);
+        /* NEW: title and text of the Write with Us page (editable by the lead admin) */
+        const writeHead = clip(d.writeHead, 100), writeBody = clip(d.writeBody, 500);
         const bnIn = d.bn && typeof d.bn === "object" ? d.bn : {}, bn = {};
         ["k1", "h1", "t1", "b1", "k2", "h2", "t2", "b2", "k3", "b3"].forEach(k => { bn[k] = clip(bnIn[k], k[0] === "t" ? 400 : 100); });
         let joinLink = clip(d.joinLink, 300);
@@ -968,7 +953,7 @@ export default async function handler(req, res) {
         }
         if (joinEmail && !emailOk(joinEmail)) bad("Enter a valid email for the join box");
         const editorial = parseStaff(d.editorial), artpub = parseStaff(d.artpub);
-        db.times = head || body || about || joinHead || joinBody || joinEmail || abHead || abBody || joinLink || Object.values(bn).some(Boolean) || editorial.length || artpub.length ? { head, body, about, joinHead, joinBody, joinEmail, joinLink, abHead, abBody, bn, editorial, artpub, ts: Date.now() } : null;
+        db.times = head || body || about || joinHead || joinBody || joinEmail || abHead || abBody || writeHead || writeBody || joinLink || Object.values(bn).some(Boolean) || editorial.length || artpub.length ? { head, body, about, joinHead, joinBody, joinEmail, joinLink, abHead, abBody, writeHead, writeBody, bn, editorial, artpub, ts: Date.now() } : null;
         break;
       }
       /* ---- Member ID card: lead admin turns it on, members pick their Top 4, avatar and QR ---- */
@@ -1031,10 +1016,8 @@ export default async function handler(req, res) {
         const draft = !!d.draft;
         const title = clip(d.title, 140), sub = clip(d.sub, 160), desc = clip(d.desc, 1000), roll = parseStaff(d.roll);
         if (!title) bad("Add a title first");
-        /* NEW: team-only visibility and scheduled publishing (a scheduled flipbook is a draft with a publish time) */
+        /* team-only visibility */
         const teamOnly = !!d.teamOnly;
-        const when = Number(d.publishAt), sched = draft && Number.isFinite(when) && when > 0;
-        if (sched && (when < Date.now() - 60000 || when > Date.now() + 365 * DAY)) bad("Pick a publish time in the future, within the next year");
         const credit = (v, role, what) => creditList(db, v, x => tRolesOf(db, x).includes(role), what + " must be someone on the Times team");
         const by = credit(d.by, "writer", "The writer"), art = credit(d.art, "artist", "The artist"), layout = credit(d.layout, "artist", "The layout artist");
         const crPub = v => creditList(db, v, x => tRolesOf(db, x).includes("publication") || tRolesOf(db, x).includes("publisher"), "The publisher must be someone on the Times team");
@@ -1045,7 +1028,6 @@ export default async function handler(req, res) {
         let pages = old ? old.pages : [];
         const want = (Array.isArray(d.pages) ? d.pages : []).map(x => String(x).replace(/[^a-z0-9]/gi, "").slice(0, 20));
         if (want.length < (draft ? 1 : 2) || want.length > 30) bad(draft ? "A draft needs 1 to 30 pages" : "A flipbook needs 2 to 30 pages");
-        if (sched && want.length < 2) bad("A scheduled flipbook needs at least 2 pages");
         if (new Set(want).size !== want.length) bad("The same page is in the flipbook twice");
         for (const pid of want) {
           if (pages.includes(pid)) continue;
@@ -1058,13 +1040,13 @@ export default async function handler(req, res) {
           Object.assign(old, { title, sub, desc, roll, by, art, layout, cpub, ops, pages, teamOnly, ...zx });
           /* a draft stays a draft unless it is published now; a published flipbook is marked edited */
           if (old.draft) {
-            if (!draft) { delete old.draft; delete old.publishAt; old.ts = Date.now(); }
-            else if (sched) old.publishAt = when; else delete old.publishAt;
+            delete old.publishAt; /* clears any old schedule */
+            if (!draft) { delete old.draft; old.ts = Date.now(); }
           }
           else old.edited = true;
           extra.fid = old.id;
         }
-        else { const nf = { id: id8(), title, sub, desc, roll, by, art, layout, cpub, ops, pages, teamOnly, ...zx, ts: Date.now(), pub: m.id, ...(draft ? { draft: true } : {}), ...(sched ? { publishAt: when } : {}) }; db.flipbooks.push(nf); extra.fid = nf.id; }
+        else { const nf = { id: id8(), title, sub, desc, roll, by, art, layout, cpub, ops, pages, teamOnly, ...zx, ts: Date.now(), pub: m.id, ...(draft ? { draft: true } : {}) }; db.flipbooks.push(nf); extra.fid = nf.id; }
         break;
       }
       /* CHANGED: publish a saved flipbook draft from its preview */
@@ -1097,11 +1079,8 @@ export default async function handler(req, res) {
         const kind = TKINDS.includes(d.kind) ? d.kind : bad("Pick a type: Article, Analysis, Explainer, Listicle, Review, Essay or Recommendation");
         if (!title) bad("Add a headline first");
         if (!text && !draft) bad("Add the content first");
-        /* NEW: team-only visibility and scheduled publishing (a scheduled piece is a draft with a publish time) */
+        /* team-only visibility */
         const teamOnly = !!d.teamOnly;
-        const when = Number(d.publishAt), sched = draft && Number.isFinite(when) && when > 0;
-        if (sched && (when < Date.now() - 60000 || when > Date.now() + 365 * DAY)) bad("Pick a publish time in the future, within the next year");
-        if (sched && !text) bad("Add the content before scheduling it");
         const credit = (v, role, what) => creditList(db, v, x => tRolesOf(db, x).includes(role), what + " must be someone on the Times team");
         const by = credit(d.by, "writer", "The writer"), art = credit(d.art, "artist", "The artist"), layout = credit(d.layout, "artist", "The layout artist");
         const crPub = v => creditList(db, v, x => tRolesOf(db, x).includes("publication") || tRolesOf(db, x).includes("publisher"), "The publisher must be someone on the Times team");
@@ -1125,14 +1104,14 @@ export default async function handler(req, res) {
           Object.assign(old, { sec, kind, title, text, refs, by, art, layout, cpub, ops, img, teamOnly, ...zx });
           /* a draft stays a draft unless it is published now; a published piece is marked edited */
           if (old.draft) {
-            if (!draft) { delete old.draft; delete old.publishAt; old.ts = Date.now(); }
-            else if (sched) old.publishAt = when; else delete old.publishAt;
+            delete old.publishAt; /* clears any old schedule */
+            if (!draft) { delete old.draft; old.ts = Date.now(); }
           }
           else old.edited = true;
           extra.tid = old.id;
         }
         else {
-          const np = { id: id8(), sec, kind, title, text, refs, by, art, layout, cpub, ops, img, teamOnly, ...zx, comments: [], ts: Date.now(), pub: m.id, ...(draft ? { draft: true } : {}), ...(sched ? { publishAt: when } : {}) };
+          const np = { id: id8(), sec, kind, title, text, refs, by, art, layout, cpub, ops, img, teamOnly, ...zx, comments: [], ts: Date.now(), pub: m.id, ...(draft ? { draft: true } : {}) };
           db.tposts.push(np); extra.tid = np.id;
         }
         break;
@@ -2067,7 +2046,8 @@ export default async function handler(req, res) {
         if (i >= 0) db.suspended.splice(i, 1); else { if (!t.warned) bad("Warn this person first. Everyone gets one chance."); db.suspended.push(t.id); t.everSuspended = true; dropSessions(db, t.id); }
         break;
       }
-     case "evact": evCase({ db, d, uid, admin: isAdmin(), bad, id8, clip, blockedSet }); break;         default: bad("Unknown action");
+      case "evact": evCase({ db, d, uid, admin: isAdmin(), bad, id8, clip, blockedSet }); break;
+      default: bad("Unknown action");
     }
   } catch (e) {
     if (e instanceof E) return send({ error: e.message });
