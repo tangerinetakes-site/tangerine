@@ -56,7 +56,8 @@ async function load() {
   if (typeof db.idqr !== "string") db.idqr = "";
   /* CHANGED: "team" added so the lead admin can turn The Team section on and off */
   /* CHANGED: "swaps" added so the lead admin can turn Swaps on and off from Home */
-  db.joinOff = { home: !!(db.joinOff && db.joinOff.home), times: !!(db.joinOff && db.joinOff.times), team: !!(db.joinOff && db.joinOff.team), swaps: !!(db.joinOff && db.joinOff.swaps) };
+  /* CHANGED: "write" added so the lead admin can turn the "Write with Us" tab in the Times on and off */
+  db.joinOff = { home: !!(db.joinOff && db.joinOff.home), times: !!(db.joinOff && db.joinOff.times), team: !!(db.joinOff && db.joinOff.team), swaps: !!(db.joinOff && db.joinOff.swaps), write: !!(db.joinOff && db.joinOff.write) };
   if (!Array.isArray(db.mods)) db.mods = [];
   /* CHANGED: credits (written by, art, layout, cover, review, published, operations) are now lists so a piece can have more than one person. Old single ids become one-person lists. */
   [...db.tposts, ...db.flipbooks].forEach(x => ["by", "art", "layout", "cpub", "ops", "cover", "review"].forEach(f => { x[f] = Array.isArray(x[f]) ? x[f] : x[f] ? [x[f]] : []; }));
@@ -77,6 +78,24 @@ async function save(db, raw) {
   if (Object.keys(now).length) await redis.mset(now);
 }
 
+/* NEW: scheduled publishing. A Times draft (piece or flipbook) with a publishAt time goes live the first time
+   anyone loads the site after that time. Returns true if anything changed, so the caller saves. */
+function promoteScheduled(db) {
+  const now = Date.now();
+  let changed = false;
+  db.tposts.forEach(x => {
+    if (!x.draft || !x.publishAt || x.publishAt > now) return;
+    if (x.text) { delete x.draft; x.ts = x.publishAt; }
+    delete x.publishAt; changed = true;
+  });
+  db.flipbooks.forEach(x => {
+    if (!x.draft || !x.publishAt || x.publishAt > now) return;
+    if ((x.pages || []).length >= 2) { delete x.draft; x.ts = x.publishAt; }
+    delete x.publishAt; changed = true;
+  });
+  return changed;
+}
+
 /* CHANGED: "Internet" added so it matches the category list on the site */
 const TYPES = ["Movie","Documentary","Book","Game","Show","Anime","Music","Musical","Internet","Other"];
 /* Party types (Parties tab in Lists) */
@@ -88,6 +107,8 @@ const TSEC = ["movies", "books", "games", "music", "culture", "magazine"];
 const TROLES = ["publisher", "writer", "artist", "operations", "publication"];
 /* CHANGED: more Times types */
 const TKINDS = ["Article", "Analysis", "Explainer", "Listicle", "Review", "Essay", "Recommendation"];
+/* NEW: pitch statuses a reviewer can set (a pitch with no status counts as pending / waiting) */
+const PITCH_STATUS = ["pending", "review", "accepted", "declined"];
 /* Seasonal event types: awards predictions, Wrapped (year in review), horror week, anything else */
 const EVENT_KINDS = ["predictions", "wrapped", "horror", "secretsanta", "bestof", "trivia", "resolutions", "valentines", "pride", "womens", "cozy", "spring", "summer", "fall", "custom"];
 const DAY = 864e5;
@@ -137,7 +158,7 @@ const checkPw = (pw, h) => {
   return a.length === b.length && timingSafeEqual(a, b);
 };
 const emailOk = e => e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
-const fresh = () => ({ users: [], posts: [], lists: [], msgs: [], clubs: [], cmsgs: [], features: [], core: {}, crew: {}, tstaff: {}, tposts: [], pitches: [], subs: [], flipbooks: [], pitchOpen: false, subOpen: false, issues: [], idOn: false, idqr: "", legal: {}, asks: [], askOpen: false, swaps: [], events: [], takes: [], guesses: [], challenges: [], meets: [], joinOff: { home: false, times: false, team: false, swaps: false }, admins: [], mods: [], banner: null, about: null, times: null, prompts: [], polls: [], bingos: [], reposts: [], reports: [], pick: null, picks: [], suspended: [], sessions: {}, resets: {}, fails: {} });
+const fresh = () => ({ users: [], posts: [], lists: [], msgs: [], clubs: [], cmsgs: [], features: [], core: {}, crew: {}, tstaff: {}, tposts: [], pitches: [], subs: [], flipbooks: [], pitchOpen: false, subOpen: false, issues: [], idOn: false, idqr: "", legal: {}, asks: [], askOpen: false, swaps: [], events: [], takes: [], guesses: [], challenges: [], meets: [], joinOff: { home: false, times: false, team: false, swaps: false, write: false }, admins: [], mods: [], banner: null, about: null, times: null, prompts: [], polls: [], bingos: [], reposts: [], reports: [], pick: null, picks: [], suspended: [], sessions: {}, resets: {}, fails: {} });
 const U = (db, id) => db.users.find(u => u.id === id);
 const TP = (db, id) => db.tposts.find(x => x.id === id) || db.flipbooks.find(x => x.id === id) || bad("Piece not found");
 
@@ -292,6 +313,8 @@ function out(db, uid, extra) {
   const me = uid ? U(db, uid) : null, bs = blockedSet(db, uid);
   const admin = isAdminU(db, me), owner = !!(me && isAdminHandle(me.handle)), mod = isModU(db, me);
   const canTimes = !!(me && (admin || tRolesOf(db, me.id).includes("publisher")));
+  /* NEW: team-only Times pieces and flipbooks are only sent to team members (admins, reviewers, Editorial, Times staff, badge holders) */
+  const teamView = !!(me && (admin || isTeam(db, me.id)));
   const posts = db.posts.filter(p => !bs.has(p.by) && (!p.draft || p.by === uid)).sort((a, b) => b.ts - a.ts).map(p => ({
     ...p,
     likedBy: p.likedBy.filter(x => !bs.has(x)),
@@ -363,8 +386,8 @@ function out(db, uid, extra) {
         return { id: c.id, title: c.title, desc: c.desc || "", goal: c.goal, unit: c.unit || "", status: stOf(c), ts: c.ts, joined: Object.keys(pr).length, done: Object.values(pr).filter(v => v >= c.goal).length, mine: uid && pr[uid] !== undefined ? pr[uid] : -1 };
       }),
       times: db.times || null,
-      /* CHANGED: Times drafts are only sent to publishers and admins */
-      tposts: db.tposts.filter(x => !x.draft || canTimes).slice().sort((x, y) => y.ts - x.ts).map(({ pub, ...p }) => ({
+      /* CHANGED: Times drafts are only sent to publishers and admins. NEW: team-only pieces are only sent to the team. */
+      tposts: db.tposts.filter(x => (!x.draft || canTimes) && (!x.teamOnly || teamView)).slice().sort((x, y) => y.ts - x.ts).map(({ pub, ...p }) => ({
         ...p,
         likedBy: (p.likedBy || []).filter(x => !bs.has(x)),
         comments: (p.comments || []).map(c => bs.has(c.by) ? { hidden: true, replies: [] }
@@ -377,7 +400,7 @@ function out(db, uid, extra) {
       canIssue: !!(me && isEditorial(db, me.id)),
       idOn: !!db.idOn,
       idqr: db.idqr || "",
-      flipbooks: db.flipbooks.filter(x => !x.draft || canTimes).slice().sort((x, y) => y.ts - x.ts).map(p => ({
+      flipbooks: db.flipbooks.filter(x => (!x.draft || canTimes) && (!x.teamOnly || teamView)).slice().sort((x, y) => y.ts - x.ts).map(p => ({
         ...p,
         likedBy: (p.likedBy || []).filter(x => !bs.has(x)),
         comments: (p.comments || []).map(c => bs.has(c.by) ? { hidden: true, replies: [] }
@@ -469,6 +492,8 @@ export default async function handler(req, res) {
   let loaded;
   try { loaded = await load(); } catch (e) { console.error("Storage error:", e.message); return send({ error: "Storage is not set up yet" }); }
   const { db, raw } = loaded;
+  /* NEW: scheduled Times drafts go live here, the first time anyone loads the site after their publish time */
+  const promoted = promoteScheduled(db);
 
   const auth = (req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
   let uid = null;
@@ -480,7 +505,7 @@ export default async function handler(req, res) {
   const extra = {};
   const mails = [];
   const F = id => db.features.find(f => f.id === id) || bad("Piece not found");
-  let dirty = a !== "state" && a !== "read" && a !== "club" && a !== "tpage" && a !== "tpagedrop";
+  let dirty = promoted || (a !== "state" && a !== "read" && a !== "club" && a !== "tpage" && a !== "tpagedrop");
   const C = id => db.clubs.find(c => c.id === id) || bad("Club not found");
   const me = () => (uid && U(db, uid)) || bad("Log in first");
   const P = id => db.posts.find(p => p.id === id) || bad("Post not found");
@@ -1006,6 +1031,10 @@ export default async function handler(req, res) {
         const draft = !!d.draft;
         const title = clip(d.title, 140), sub = clip(d.sub, 160), desc = clip(d.desc, 1000), roll = parseStaff(d.roll);
         if (!title) bad("Add a title first");
+        /* NEW: team-only visibility and scheduled publishing (a scheduled flipbook is a draft with a publish time) */
+        const teamOnly = !!d.teamOnly;
+        const when = Number(d.publishAt), sched = draft && Number.isFinite(when) && when > 0;
+        if (sched && (when < Date.now() - 60000 || when > Date.now() + 365 * DAY)) bad("Pick a publish time in the future, within the next year");
         const credit = (v, role, what) => creditList(db, v, x => tRolesOf(db, x).includes(role), what + " must be someone on the Times team");
         const by = credit(d.by, "writer", "The writer"), art = credit(d.art, "artist", "The artist"), layout = credit(d.layout, "artist", "The layout artist");
         const crPub = v => creditList(db, v, x => tRolesOf(db, x).includes("publication") || tRolesOf(db, x).includes("publisher"), "The publisher must be someone on the Times team");
@@ -1016,6 +1045,7 @@ export default async function handler(req, res) {
         let pages = old ? old.pages : [];
         const want = (Array.isArray(d.pages) ? d.pages : []).map(x => String(x).replace(/[^a-z0-9]/gi, "").slice(0, 20));
         if (want.length < (draft ? 1 : 2) || want.length > 30) bad(draft ? "A draft needs 1 to 30 pages" : "A flipbook needs 2 to 30 pages");
+        if (sched && want.length < 2) bad("A scheduled flipbook needs at least 2 pages");
         if (new Set(want).size !== want.length) bad("The same page is in the flipbook twice");
         for (const pid of want) {
           if (pages.includes(pid)) continue;
@@ -1025,13 +1055,16 @@ export default async function handler(req, res) {
         for (const pid of pages) if (!want.includes(pid)) await redis.del("tg:img:" + pid);
         pages = want;
         if (old) {
-          Object.assign(old, { title, sub, desc, roll, by, art, layout, cpub, ops, pages, ...zx });
+          Object.assign(old, { title, sub, desc, roll, by, art, layout, cpub, ops, pages, teamOnly, ...zx });
           /* a draft stays a draft unless it is published now; a published flipbook is marked edited */
-          if (old.draft) { if (!draft) { delete old.draft; old.ts = Date.now(); } }
+          if (old.draft) {
+            if (!draft) { delete old.draft; delete old.publishAt; old.ts = Date.now(); }
+            else if (sched) old.publishAt = when; else delete old.publishAt;
+          }
           else old.edited = true;
           extra.fid = old.id;
         }
-        else { const nf = { id: id8(), title, sub, desc, roll, by, art, layout, cpub, ops, pages, ...zx, ts: Date.now(), pub: m.id, ...(draft ? { draft: true } : {}) }; db.flipbooks.push(nf); extra.fid = nf.id; }
+        else { const nf = { id: id8(), title, sub, desc, roll, by, art, layout, cpub, ops, pages, teamOnly, ...zx, ts: Date.now(), pub: m.id, ...(draft ? { draft: true } : {}), ...(sched ? { publishAt: when } : {}) }; db.flipbooks.push(nf); extra.fid = nf.id; }
         break;
       }
       /* CHANGED: publish a saved flipbook draft from its preview */
@@ -1040,7 +1073,7 @@ export default async function handler(req, res) {
         if (!isAdmin() && !tRolesOf(db, m.id).includes("publisher")) bad("Not allowed");
         const f = db.flipbooks.find(x => x.id === d.id) || bad("Flipbook not found");
         if ((f.pages || []).length < 2) bad("A flipbook needs at least 2 pages before it can be published");
-        delete f.draft; f.ts = Date.now();
+        delete f.draft; delete f.publishAt; f.ts = Date.now();
         extra.fid = f.id;
         break;
       }
@@ -1064,6 +1097,11 @@ export default async function handler(req, res) {
         const kind = TKINDS.includes(d.kind) ? d.kind : bad("Pick a type: Article, Analysis, Explainer, Listicle, Review, Essay or Recommendation");
         if (!title) bad("Add a headline first");
         if (!text && !draft) bad("Add the content first");
+        /* NEW: team-only visibility and scheduled publishing (a scheduled piece is a draft with a publish time) */
+        const teamOnly = !!d.teamOnly;
+        const when = Number(d.publishAt), sched = draft && Number.isFinite(when) && when > 0;
+        if (sched && (when < Date.now() - 60000 || when > Date.now() + 365 * DAY)) bad("Pick a publish time in the future, within the next year");
+        if (sched && !text) bad("Add the content before scheduling it");
         const credit = (v, role, what) => creditList(db, v, x => tRolesOf(db, x).includes(role), what + " must be someone on the Times team");
         const by = credit(d.by, "writer", "The writer"), art = credit(d.art, "artist", "The artist"), layout = credit(d.layout, "artist", "The layout artist");
         const crPub = v => creditList(db, v, x => tRolesOf(db, x).includes("publication") || tRolesOf(db, x).includes("publisher"), "The publisher must be someone on the Times team");
@@ -1084,14 +1122,17 @@ export default async function handler(req, res) {
           img = "";
         }
         if (old) {
-          Object.assign(old, { sec, kind, title, text, refs, by, art, layout, cpub, ops, img, ...zx });
+          Object.assign(old, { sec, kind, title, text, refs, by, art, layout, cpub, ops, img, teamOnly, ...zx });
           /* a draft stays a draft unless it is published now; a published piece is marked edited */
-          if (old.draft) { if (!draft) { delete old.draft; old.ts = Date.now(); } }
+          if (old.draft) {
+            if (!draft) { delete old.draft; delete old.publishAt; old.ts = Date.now(); }
+            else if (sched) old.publishAt = when; else delete old.publishAt;
+          }
           else old.edited = true;
           extra.tid = old.id;
         }
         else {
-          const np = { id: id8(), sec, kind, title, text, refs, by, art, layout, cpub, ops, img, ...zx, comments: [], ts: Date.now(), pub: m.id, ...(draft ? { draft: true } : {}) };
+          const np = { id: id8(), sec, kind, title, text, refs, by, art, layout, cpub, ops, img, teamOnly, ...zx, comments: [], ts: Date.now(), pub: m.id, ...(draft ? { draft: true } : {}), ...(sched ? { publishAt: when } : {}) };
           db.tposts.push(np); extra.tid = np.id;
         }
         break;
@@ -1102,7 +1143,7 @@ export default async function handler(req, res) {
         if (!isAdmin() && !tRolesOf(db, m.id).includes("publisher")) bad("Not allowed");
         const tp = db.tposts.find(x => x.id === d.id) || bad("Piece not found");
         if (!tp.text) bad("Add the content first");
-        delete tp.draft; tp.ts = Date.now();
+        delete tp.draft; delete tp.publishAt; tp.ts = Date.now();
         extra.tid = tp.id;
         break;
       }
@@ -1262,6 +1303,23 @@ export default async function handler(req, res) {
           "<p>" + esc(`"${p.title}" was sent back to you.` + (p.note ? "\n\nNote: " + p.note : "")).replace(/\n/g, "<br>") + "</p>"));
         break;
       }
+      /* NEW: reviewers can mark a pitch Waiting (pending), In review, Accepted or Declined. The writer gets an email for Accepted and Declined. */
+      case "pitchstatus": {
+        const m = me();
+        if (!canReviewPitch(db, m.id)) bad("Only publishers and editors can change a pitch status");
+        const p = db.pitches.find(x => x.id === d.id) || bad("Pitch not found");
+        const st = PITCH_STATUS.includes(d.status) ? d.status : bad("Unknown status");
+        p.status = st; p.note = clip(d.note, 500);
+        if (st === "accepted" || st === "declined") {
+          const au = U(db, p.by) || (p.email ? { email: p.email } : null);
+          const ok = st === "accepted";
+          const msg = ok
+            ? `Good news! Your Times pitch "${p.title}" was accepted.${p.note ? "\n\nNote: " + p.note : ""}\n\nThe team will be in touch about the next steps.`
+            : `Thank you for sending "${p.title}". The team is not able to take this pitch forward right now.${p.note ? "\n\nNote: " + p.note : ""}\n\nYou are always welcome to pitch again.`;
+          if (au && au.email) mails.push(() => sendMail(au.email, ok ? "Your Times pitch was accepted" : "An update on your Times pitch", msg, "<p>" + esc(msg).replace(/\n/g, "<br>") + "</p>"));
+        }
+        break;
+      }
       case "pitchdel": {
         const m = me(), p = db.pitches.find(x => x.id === d.id) || bad("Pitch not found");
         if ((!p.by || p.by !== m.id) && !canReviewPitch(db, m.id)) bad("Not allowed");
@@ -1316,7 +1374,8 @@ export default async function handler(req, res) {
         if (!isOwner()) bad("Lead admin only");
         /* CHANGED: "team" added (turns The Team section on the Times pages off and on) */
         /* CHANGED: "swaps" added (turns Swaps on Home off and on) */
-        if (d.where !== "home" && d.where !== "times" && d.where !== "team" && d.where !== "swaps") bad("Unknown place");
+        /* CHANGED: "write" added (turns the Write with Us tab in the Times off and on) */
+        if (d.where !== "home" && d.where !== "times" && d.where !== "team" && d.where !== "swaps" && d.where !== "write") bad("Unknown place");
         db.joinOff[d.where] = !!d.off;
         break;
       }
