@@ -211,7 +211,6 @@ export function evView(k, uid, admin) {
     v.cats = SS_CATS;
     v.joined = Object.keys(joined).length; v.giveOk = giveOk; v.recvOk = recvOk; v.revealed = rev;
     v.giveAt = s.giveAt || 0; v.recvAt = s.recvAt || 0; v.revealAt = s.revealAt || 0;
-    v.budget = s.budget || ""; /* NEW: gift limit note shown to members */
     v.me = me ? { wants: wantsOf(me), never: me.never } : null;
     if (uid && me) {
       const toId = pairs[uid], r = toId && joined[toId];
@@ -567,12 +566,7 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       s.giveAt = a > 0 ? a : 0; s.recvAt = b > 0 ? b : 0; s.revealAt = c > 0 ? c : 0;
       return;
     }
-    /* NEW: gift limit note ("No spending", "Up to $10"). Empty = none. */
-    if (op === "ssbudget") {
-      if (!admin) bad("Admins only");
-      s.budget = clip(d.t, 60);
-      return;
-    }
+
     /* admin override: open or close a step right now. Opening giving also saves the assignment. */
     if (op === "ssphase") {
       if (!admin) bad("Admins only");
