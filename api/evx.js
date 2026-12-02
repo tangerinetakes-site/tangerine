@@ -13,6 +13,8 @@ const BEST_SLOTS = [
 ];
 const SEASON = ["horror", "valentines", "pride", "womens", "cozy", "spring", "summer", "fall", "custom"];
 const gTypes = kind => kind === "horror" ? ["post", "question", "rate", "poll", "thisthat", "list"] : ["post", "question", "rate", "poll", "thisthat", "ballot", "list"];
+const SS_CATS = ["Movie", "Show", "Book", "Game", "Song or album", "Anime", "Other"];
+const wantsOf = m => m.wants || (m.likes ? [{ c: "Other", t: m.likes }] : []);
 const X = k => (k.x && typeof k.x === "object" ? k.x : (k.x = {}));
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const norm = s => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -20,6 +22,38 @@ const titleOf = s => norm(String(s).split(/\s[-–—]\s|—|–/)[0]);
 const fuzz = s => norm(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, "").replace(/^(the|a|an) /, "").trim();
 const accOf = q => q.acc || (q.opts ? [q.opts[q.ans]] : []);
 const isRight = (q, t) => t !== undefined && t !== null && fuzz(t) !== "" && accOf(q).some(a => fuzz(a) === fuzz(t));
+/* plain-text summary of what one member did in an event, used for sharing on Home and on their profile */
+function summ(k, uid) {
+  const x = X(k), L = [];
+  if (k.kind === "predictions") {
+    const p = (x.pp || {})[uid] || {};
+    (x.cats || []).forEach(c => {
+      const a = p[c.id]; if (a === undefined) return;
+      const t = typeof a === "number" ? c.opts[a] : a, w = c.win >= 0 && c.win !== undefined ? c.opts[c.win] : c.winO;
+      L.push(c.name + ": " + t + (w ? (norm(w) === norm(t) ? " ✅" : " ❌") : ""));
+    });
+  }
+  if (k.kind === "trivia") {
+    const a = (x.ta || {})[uid] || {}, qs = (x.qs || []).filter(q => a[q.id] !== undefined);
+    if (qs.length) L.push("Score: " + qs.filter(q => isRight(q, a[q.id])).length + "/" + (x.qs || []).length);
+    qs.forEach(q => L.push(q.q + " " + a[q.id] + (isRight(q, a[q.id]) ? " ✅" : " ❌")));
+  }
+  if (k.kind === "bestof") {
+    const e = (x.bo || {})[uid] || {};
+    BEST_SLOTS.forEach(s => { const a = (e[s.k] || []).filter(Boolean); if (a.length) L.push(s.label + ": " + a.join("; ")); });
+  }
+  if (k.kind === "resolutions") ((x.rs || {})[uid] || []).forEach(i => L.push((i.done ? "✅ " : "⬜ ") + i.t));
+  if (SEASON.includes(k.kind)) {
+    (x.gi || []).filter(g => !g.draft).forEach(g => {
+      const r = ((x.gr || {})[g.id] || {})[uid];
+      if (g.type === "rate" && r) L.push(g.q + ": " + r + "/5");
+      if (["poll", "thisthat", "ballot"].includes(g.type) && r !== undefined) L.push(g.q + ": " + g.opts[r]);
+      if (g.type === "question" && r) L.push(g.q + ": " + r);
+      if (g.type === "list") { const m = ((x.gl || {})[g.id] || []).filter(z => z.by === uid).map(z => z.t); if (m.length) L.push(g.q + ": " + m.join(", ")); }
+    });
+  }
+  return L;
+}
 const top = (obj, n, f) => Object.entries(obj).map(([id, v]) => ({ id, v: f(v) })).sort((a, b) => b.v - a.v).slice(0, n);
 
 /* what each member is allowed to see: never raw data like other people's answers, picks or matches */
@@ -92,19 +126,39 @@ export function evView(k, uid, admin) {
   }
   if (k.kind === "secretsanta") {
     const s = x.ss || {}, joined = s.joined || {}, me = uid ? joined[uid] : null;
+    v.cats = SS_CATS;
     v.joined = Object.keys(joined).length; v.matched = !!s.matched; v.revealed = !!s.revealed;
-    v.me = me ? { likes: me.likes, never: me.never } : null;
+    v.me = me ? { wants: wantsOf(me), never: me.never } : null;
     if (uid && s.matched && me) {
       const to = s.pairs && s.pairs[uid], r = to && joined[to];
-      v.to = r ? { id: to, likes: r.likes, never: r.never } : null;
+      v.to = r ? { id: to, wants: wantsOf(r), never: r.never } : null;
       v.gift = s.gifts && s.gifts[uid] ? s.gifts[uid] : null;
       const from = Object.keys(s.pairs || {}).find(g => s.pairs[g] === uid);
       const got = from && s.gifts && s.gifts[from];
-      v.got = got ? { t: got.t, why: got.why, from: s.revealed ? from : "" } : null;
+      if (got && v.gift) v.got = { c: got.c, t: got.t, why: got.why, from: s.revealed ? from : "" };
+      else if (got) v.waiting = true;
+      if (v.gift) { const ag = (s.agifts || []).find(a => a.id === (s.mix || {})[uid]); v.bonus = ag ? { c: ag.c, t: ag.t, why: ag.why } : null; }
       v.thanks = s.thanks && s.thanks[uid] ? s.thanks[uid] : "";
       if (s.revealed && from) v.santa = from;
     }
-    if (admin) { v.gifts = Object.keys(s.gifts || {}).length; v.thanksN = Object.keys(s.thanks || {}).length; }
+    const sh = s.share || {}; v.shares = [];
+    Object.keys(sh).forEach(u => {
+      const f = sh[u], m = joined[u]; if (!f || !m) return;
+      const o = { id: u }, from = Object.keys(s.pairs || {}).find(g => s.pairs[g] === u), got = from && s.gifts && s.gifts[from], mine = s.gifts && s.gifts[u];
+      if (f.wish) o.wish = wantsOf(m);
+      if (f.got && got && mine) o.got = { c: got.c, t: got.t, why: got.why, from: s.revealed ? from : "" };
+      if (f.thanks && s.thanks && s.thanks[u]) o.thanks = s.thanks[u];
+      if (f.sent && s.revealed && mine) o.sent = { c: mine.c, t: mine.t, why: mine.why };
+      if (Object.keys(o).length > 1) v.shares.push(o);
+    });
+    v.myShare = uid && sh[uid] ? sh[uid] : {};
+    if (admin) { v.gifts = Object.keys(s.gifts || {}).length; v.thanksN = Object.keys(s.thanks || {}).length; v.agifts = s.agifts || []; v.mixed = Object.keys(s.mix || {}).length; }
+  }
+  if (k.kind !== "secretsanta") {
+    const flags = (k.kind === "resolutions" ? x.rsh : x.sh) || {};
+    v.pub = Object.keys(flags).filter(u => flags[u]).map(u => ({ id: u, lines: summ(k, u) })).filter(p => p.lines.length);
+    v.canShare = !!(uid && summ(k, uid).length);
+    if (k.kind !== "resolutions") v.shared = !!(uid && flags[uid]);
   }
   return v;
 }
@@ -117,6 +171,13 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
   if (!live && !admin) bad("This event is not open");
   const member = () => { if (!uid) bad("Log in first"); };
   const open = () => { if (x.closed) bad("This is closed"); };
+  if (op === "share" && k.kind !== "secretsanta") {
+    member();
+    if (!summ(k, uid).length) bad("Join in first, then you can share");
+    const key = k.kind === "resolutions" ? "rsh" : "sh"; x[key] = x[key] || {};
+    if (x[key][uid]) delete x[key][uid]; else x[key][uid] = 1;
+    return;
+  }
 
   /* ---- Awards predictions ---- */
   if (k.kind === "predictions") {
@@ -274,9 +335,9 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
     if (op === "ssjoin") {
       member(); open();
       if (s.matched) bad("Matching already happened, so new people cannot join");
-      const likes = clip(d.likes, 300), never = clip(d.never, 200);
-      if (!likes) bad("Tell your Santa what you are into");
-      s.joined[uid] = { likes, never, ts: Date.now() };
+      const wants = (Array.isArray(d.wants) ? d.wants : []).slice(0, 3).map(w => ({ c: SS_CATS.includes(w && w.c) ? w.c : "Other", t: clip(w && w.t, 120) })).filter(w => w.t);
+      if (!wants.length) bad("Tell your Santa at least one thing you would like to receive");
+      s.joined[uid] = { wants, never: clip(d.never, 200), ts: Date.now() };
       return;
     }
     if (op === "ssleave") {
@@ -296,29 +357,65 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
         if (!a.some(g => blocked(g, pairs[g]))) best = pairs;
       }
       if (!best) bad("Could not find a match that avoids blocked people. Try again.");
-      s.pairs = best; s.matched = true; s.gifts = {}; s.thanks = {}; s.revealed = false;
+      s.pairs = best; s.matched = true; s.gifts = {}; s.thanks = {}; s.mix = {}; s.revealed = false;
       return;
     }
     if (op === "ssreset") {
       if (!admin) bad("Admins only");
-      s.pairs = {}; s.matched = false; s.gifts = {}; s.thanks = {}; s.revealed = false;
+      s.pairs = {}; s.matched = false; s.gifts = {}; s.thanks = {}; s.mix = {}; s.revealed = false;
       return;
     }
     if (op === "ssgift") {
       member(); open();
       if (!s.matched || !s.pairs[uid]) bad("You have no match yet");
-      const t = clip(d.t, 160), why = clip(d.why, 300);
+      const c = SS_CATS.includes(d.c) ? d.c : "Other", t = clip(d.t, 160), why = clip(d.why, 300);
       if (!t) bad("Write what you recommend first");
-      s.gifts[uid] = { t, why, ts: Date.now() };
+      if (!why) bad("Add a message on why you picked it");
+      s.gifts[uid] = { c, t, why, ts: Date.now() };
       return;
     }
     if (op === "ssthanks") {
       member();
       const from = Object.keys(s.pairs || {}).find(g => s.pairs[g] === uid);
-      if (!from || !s.gifts[from]) bad("You have not received a gift yet");
+      if (!from || !s.gifts[from] || !s.gifts[uid]) bad("You can open your gift after you send yours");
       const t = clip(d.t, 400);
       if (!t) bad("Write what you thought first");
       s.thanks[uid] = t;
+      return;
+    }
+    if (op === "sshare") {
+      member();
+      const kk = String(d.k || ""), me = s.joined[uid];
+      if (!["wish", "got", "thanks", "sent"].includes(kk)) bad("Nothing to share");
+      if (!me) bad("Join Secret Santa first");
+      const from = Object.keys(s.pairs || {}).find(g => s.pairs[g] === uid);
+      if (kk === "got" && !(from && s.gifts[from] && s.gifts[uid])) bad("Open your gift first");
+      if (kk === "thanks" && !s.thanks[uid]) bad("Write your thoughts first");
+      if (kk === "sent" && !(s.revealed && s.gifts[uid])) bad("You can share this after the reveal");
+      s.share = s.share || {}; const f = s.share[uid] || (s.share[uid] = {});
+      if (f[kk]) delete f[kk]; else f[kk] = 1;
+      return;
+    }
+    if (op === "ssadd") {
+      if (!admin) bad("Admins only");
+      s.agifts = s.agifts || [];
+      if (s.agifts.length >= 10) bad("Up to 10 team gifts");
+      const c = SS_CATS.includes(d.c) ? d.c : "Other", t = clip(d.t, 160), why = clip(d.why, 300);
+      if (!t) bad("Write the recommendation first");
+      s.agifts.push({ id: id8(), c, t, why });
+      return;
+    }
+    if (op === "ssdel") {
+      if (!admin) bad("Admins only");
+      s.agifts = (s.agifts || []).filter(a => a.id !== d.a); s.mix = {};
+      return;
+    }
+    if (op === "ssmix") {
+      if (!admin) bad("Admins only");
+      const g = s.agifts || [], ids = shuffle(Object.keys(s.joined));
+      if (!g.length) bad("Add at least one team gift first");
+      if (!ids.length) bad("Nobody has joined yet");
+      s.mix = {}; shuffle(g).slice(0, ids.length).forEach((a, i) => { s.mix[ids[i]] = a.id; });
       return;
     }
     if (op === "ssreveal") {
@@ -335,12 +432,12 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
 export function evPurge(db, id) {
   (db.events || []).forEach(k => {
     const x = k.x; if (!x) return;
-    if (x.pp) delete x.pp[id]; if (x.ta) delete x.ta[id]; if (x.bo) delete x.bo[id]; if (x.rs) delete x.rs[id]; if (x.rsh) delete x.rsh[id];
+    if (x.pp) delete x.pp[id]; if (x.ta) delete x.ta[id]; if (x.bo) delete x.bo[id]; if (x.rs) delete x.rs[id]; if (x.rsh) delete x.rsh[id]; if (x.sh) delete x.sh[id];
     Object.values(x.gr || {}).forEach(r => { delete r[id]; });
     Object.keys(x.gl || {}).forEach(g => { x.gl[g] = x.gl[g].filter(e => e.by !== id); });
     const s = x.ss; if (s) {
-      delete s.joined[id]; delete s.gifts[id]; delete s.thanks[id];
-      if (s.matched && (s.pairs[id] || Object.values(s.pairs).includes(id))) { s.pairs = {}; s.matched = false; s.gifts = {}; s.thanks = {}; s.revealed = false; }
+      delete s.joined[id]; delete s.gifts[id]; delete s.thanks[id]; if (s.mix) delete s.mix[id]; if (s.share) delete s.share[id];
+      if (s.matched && (s.pairs[id] || Object.values(s.pairs).includes(id))) { s.pairs = {}; s.matched = false; s.gifts = {}; s.thanks = {}; s.mix = {}; s.revealed = false; }
     }
   });
 }
