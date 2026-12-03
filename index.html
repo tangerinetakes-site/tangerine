@@ -289,7 +289,7 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .tt-lat .tt-sh{margin-top:0}
 #tg .tt-top{display:grid;grid-template-columns:1.7fr 1fr;gap:22px}
 #tg .tt-top.one{grid-template-columns:minmax(0,1fr)}
-#tg .tt-lead .tt-img,#tg .tt-lead .tt-lph{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px}
+#tg .tt-lead .tt-img,#tg .tt-lead .tt-lph{display:block;width:100%;aspect-ratio:12/5;object-fit:cover;border-radius:14px}
 #tg .tt-lead .tt-lph{background:linear-gradient(135deg,#FF8A00,#C2500A)}
 #tg .tt-lead .tt-imgb{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}
 #tg .tt-kick{font-size:.72rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--od)}
@@ -345,7 +345,8 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .tt-promo{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:var(--os);border-color:var(--o)}
 #tg .tt-pn{font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-weight:900;font-size:1.6rem;line-height:1.05}
 #tg .tt-card{display:grid;gap:12px;padding-bottom:24px;margin-bottom:24px;border-bottom:2px solid var(--line)}
-#tg .tt-img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:var(--os)}
+#tg .tt-img{display:block;width:100%;aspect-ratio:12/5;object-fit:cover;border-radius:14px;background:var(--os)}
+#tg .tt-img.tt-f{aspect-ratio:16/9}
 #tg .tt-imgb{display:block;width:100%;padding:0;margin:0;border:0;background:none;cursor:pointer;border-radius:14px;box-shadow:none}
 #tg .tt-card h3,#tg .tt-h{font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-weight:900;line-height:1.08;letter-spacing:-.01em;margin:4px 0 8px}
 #tg .tt-card h3{font-size:clamp(1.4rem,4.5vw,1.9rem)}
@@ -398,7 +399,7 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .tt-refs h4{margin:0 0 6px;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
 #tg .tt-refs ol{margin:0;padding-left:20px;font-size:.82rem;line-height:1.5;color:var(--mut)}
 #tg .tt-refs li{margin:0 0 3px;overflow-wrap:anywhere}
-#tg .tt-ph{aspect-ratio:16/9;border:2px dashed var(--line);border-radius:14px;display:grid;place-items:center;color:var(--mut)}
+#tg .tt-ph{aspect-ratio:12/5;border:2px dashed var(--line);border-radius:14px;display:grid;place-items:center;color:var(--mut)}
 @keyframes vin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 #tg-app.vin>:not(.bar){animation:vin .32s cubic-bezier(.2,.7,.2,1) both}
 #tg-app.vin>:not(.bar):nth-child(3){animation-delay:.04s}
@@ -416,6 +417,7 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .tt-sl-h button{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--ink);text-align:left;cursor:pointer;box-shadow:none}
 #tg .tt-sl-h button:hover{text-decoration:underline;text-decoration-color:var(--o);text-decoration-thickness:3px;text-underline-offset:4px}
 #tg .tt-sl-b{padding-top:12px}
+#tg .tt-ph.tt-f{aspect-ratio:16/9}
 #tg .tt-ph-o{background:var(--o);border:0;font-size:4rem}
 #tg .tt-cbar{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0 6px}
 #tg .tt-dots{display:flex;align-items:center;gap:8px}
@@ -433,7 +435,7 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .gstep p{margin:0;line-height:1.5}
 #tg .legalfoot{text-align:center;margin:30px 0 10px;display:flex;gap:6px 16px;justify-content:center;flex-wrap:wrap}
 #tg .legalfoot .link{font-size:.85rem;font-weight:600;color:var(--mut)}
-#tg .tt-arrows{position:absolute;top:0;left:0;right:12px;aspect-ratio:16/9;display:flex;justify-content:space-between;align-items:center;padding:0 10px;pointer-events:none;z-index:2}
+#tg .tt-arrows{position:absolute;top:0;left:0;right:12px;aspect-ratio:12/5;display:flex;justify-content:space-between;align-items:center;padding:0 10px;pointer-events:none;z-index:2}
 #tg .tt-arrows button{pointer-events:auto;width:42px;height:42px;min-width:0;min-height:0;padding:0 0 2px;margin:0;border:0;border-radius:999px;background:rgba(255,255,255,.88);color:#2b1608;font-size:22px;font-weight:800;line-height:1;cursor:pointer;display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.3);transition:background-color .2s,transform .12s}
 #tg .tt-arrows button:hover{background:var(--o);color:#fff}
 #tg .tt-arrows button:active{transform:scale(.92)}
@@ -931,7 +933,7 @@ function editForm(p){return `<section class="panel"><h2>Edit your post</h2>${p.p
  <div class="actions">${p.draft?`<button class="btn" data-a="savepost" data-id="${p.id}" data-draft="0">Publish</button><button class="btn ghost" data-a="savepost" data-id="${p.id}" data-draft="1">Save draft</button>`:`<button class="btn" data-a="savepost" data-id="${p.id}" data-draft="0">Save changes</button>`}<button class="btn ghost" data-a="open" data-id="${p.id}">Cancel</button></div></section>`}
 function postView(p){const u=me();if(view.edit&&u&&(u.id===p.by||(isEd()&&fWork(p))))return editForm(p);
  return `<button class="btn ghost" style="margin-bottom:14px" data-a="feed" data-back="1">← Back</button>
- <article class="post${p.featured?' fp':''}">${p.featured?FBAN:''}${postMenu(p)}${p.featured&&p.img?`<img class="tt-img" style="margin-bottom:12px" src="/api?img=${p.img}" alt="">`:''}<h3>${esc(p.title)}</h3>${meta(p,1)}${u&&u.id===p.by&&fAcc(p)?'<p class="hint">🍊 You accepted the Feature Picks invite. An editor will send you notes or edit the post first, then add it to Feature Picks.</p>':''}${u&&u.id===p.by&&p.featured?'<p class="hint">🍊 This post is in Feature Picks.</p>':''}${bodyHtml(p,1)}${p.draft?'<p class="hint">'+(p.prompt&&promptOf(p.prompt)?'💭 Answering the weekly prompt: <b>'+esc(promptOf(p.prompt).title)+'</b>. ':'')+'Draft: only you can see this. Edit it to publish.</p>':actions(p,1)}
+ <article class="post${p.featured?' fp':''}">${p.featured?FBAN:''}${postMenu(p)}${p.featured&&p.img?`<img class="tt-img tt-f" style="margin-bottom:12px" src="/api?img=${p.img}" alt="">`:''}<h3>${esc(p.title)}</h3>${meta(p,1)}${u&&u.id===p.by&&fAcc(p)?'<p class="hint">🍊 You accepted the Feature Picks invite. An editor will send you notes or edit the post first, then add it to Feature Picks.</p>':''}${u&&u.id===p.by&&p.featured?'<p class="hint">🍊 This post is in Feature Picks.</p>':''}${bodyHtml(p,1)}${p.draft?'<p class="hint">'+(p.prompt&&promptOf(p.prompt)?'💭 Answering the weekly prompt: <b>'+esc(promptOf(p.prompt).title)+'</b>. ':'')+'Draft: only you can see this. Edit it to publish.</p>':actions(p,1)}
  <div class="comments"${p.draft?' hidden':''}><h3 style="font-size:1.1rem;margin-bottom:6px">Comments (${p.comments.length})</h3>
  ${p.comments.map((c,i)=>commentHtml(p,c,i)).join('')||'<p class="empty" style="padding:6px 0">No comments yet. Be the first to squeeze one in.</p>'}
  ${u?`<div class="cform"><input id="c-t" maxlength="300" placeholder="Comment as ${esc(u.name)}"><button class="btn" data-a="send" data-id="${p.id}">Comment</button><label class="cspoil"><input type="checkbox" id="c-spoil">This comment contains spoilers</label></div>`
@@ -1275,7 +1277,7 @@ const featTools=f=>{const m=me();if(!m)return'';const adm=isEd(),own=f.by===m.id
   if(f.status==='published')h+=`<button class="btn ghost" data-a="featdecide" data-id="${f.id}" data-to="pending">Unpublish</button>`}
  if(adm||(own&&f.status!=='published'))h+=`<button class="btn ghost" data-a="featedit" data-id="${f.id}">Edit</button><button class="btn danger" data-a="featdel" data-id="${f.id}">Delete</button>`;
  return h};
-const fnImg=(it,a)=>it.img?`<button class="tt-imgb" data-a="${a}" data-id="${it.id}" aria-label="Read ${esc(it.title)}"><img class="tt-img" src="/api?img=${it.img}" alt="" loading="lazy"></button>`:'';
+const fnImg=(it,a)=>it.img?`<button class="tt-imgb" data-a="${a}" data-id="${it.id}" aria-label="Read ${esc(it.title)}"><img class="tt-img tt-f" src="/api?img=${it.img}" alt="" loading="lazy"></button>`:'';
 const fCard=(f,showStatus)=>`<article class="tt-card">${fnImg(f,'feat')}<div><span class="hint">${[f.tag,f.type&&f.media?f.type+' - '+f.media:''].filter(Boolean).map(esc).join(' · ')}${f.tag||(f.type&&f.media)?' · ':''}${ago(f.publishedAt||f.ts)}</span><h3><button data-a="feat" data-id="${f.id}">${esc(f.title)}</button></h3>
  <div class="meta">${userLink(user(f.by))}${showStatus?`<span class="tag">${FSTAT[f.status]||''}</span>`:''}${f.via==='email'?'<span class="tag">via email</span>':''}</div>
  <p class="tt-ex">${esc(f.dek||excerpt(f.text))}</p>${showStatus&&f.status==='rejected'&&f.note?`<p class="hint">Editor's note: ${esc(f.note)}</p>`:''}
@@ -1304,7 +1306,7 @@ function featuresView(){const all=feats(),m=me(),adm=isEd(),fposts=(db.posts||[]
   <h2 style="margin:0 0 12px;color:var(--od)">Published</h2>${fitems.length?fitems.map(x=>x.h).join(''):'<p class="empty">No feature picks yet. Check back soon.</p>'}`}
 function featView(id){const f=feats().find(x=>x.id===id);if(!f)return featuresView();
  return `<button class="btn ghost" style="margin-bottom:14px" data-a="features" data-back="1">← Back</button>
- <article class="post">${f.img?`<img class="tt-img" style="margin-bottom:12px" src="/api?img=${f.img}" alt="">`:''}<h3>${esc(f.title)}</h3><div class="meta">${userLink(user(f.by))}${fMedia(f)}${f.tag?`<span class="tag">${esc(f.tag)}</span>`:''}<span>${ago(f.publishedAt||f.ts)}</span>${f.status!=='published'?`<span class="tag">${FSTAT[f.status]||''}</span>`:''}</div>
+ <article class="post">${f.img?`<img class="tt-img tt-f" style="margin-bottom:12px" src="/api?img=${f.img}" alt="">`:''}<h3>${esc(f.title)}</h3><div class="meta">${userLink(user(f.by))}${fMedia(f)}${f.tag?`<span class="tag">${esc(f.tag)}</span>`:''}<span>${ago(f.publishedAt||f.ts)}</span>${f.status!=='published'?`<span class="tag">${FSTAT[f.status]||''}</span>`:''}</div>
  ${f.dek?`<p style="font-weight:700">${esc(f.dek)}</p>`:''}<div class="body">${lkx(f.text)}</div>
  ${f.status==='rejected'&&f.note?`<p class="hint">Editor's note: ${esc(f.note)}</p>`:''}
  <div class="actions">${f.status==='published'?`<button class="btn ghost" data-a="sharefeat" data-id="${f.id}">Share link</button>`:''}${featTools(f)}</div></article>`}
@@ -1515,24 +1517,24 @@ const ttPage=(arr,head)=>{if(!arr.length)return'';return `<section class="tt-rec
 function ttTitle(){const B='The Tangerine Times';try{const P=view.pid&&(db.tposts||[]).find(x=>x.id===view.pid);if(P)return P.title+' | '+B;const F=view.fid&&(db.flipbooks||[]).find(x=>x.id===view.fid);if(F)return F.title+' | '+B;if(view.s&&view.s!=='latest'&&!view.cw)return ttLabel(view.s)+' | '+B}catch(e){}return B}
 const ttBy=p=>{const id=ids(p.by)[0];if(!id||!db.profiles.some(u=>u.id===id))return'';const R=(db.tposts||[]).filter(x=>!x.draft&&x.id!==p.id&&ids(x.by).includes(id)).sort((a,b)=>b.ts-a.ts).slice(0,3);if(!R.length)return'';return `<section class="tt-moresec"><h2 class="tt-sh">More by ${esc(user(id).name)}</h2>${R.map(ttRow).join('')}<button type="button" class="link" data-a="crwork" data-id="${id}">See all by ${esc(user(id).name)}</button></section>`};
 const ttArticle=p=>`<article class="tt-art"><button class="link" data-a="timestab" data-s="${p.sec}">← ${esc(ttLabel(p.sec))}</button>${p.img?`<img class="tt-img" style="margin-top:12px" src="/api?img=${p.img}" alt="">`:''}<span class="hint" style="display:block;margin-top:14px">${p.draft?'DRAFT preview · this is how it will look once published · only publishers and admins can see it · ':''}${ttMeta(p)} · ${ttDate(p.ts)}${p.draft?'':' · '+ttRead(p.text)}</span><h2 class="tt-h">${esc(p.title)}</h2>${ttCredits(p)}<div class="tt-text">${timesParas(p.text)}</div>${ttRefs(p)}${p.draft?'':ttSib(p)+ttEngage(p,'p')}${db.canTimes?`<div class="actions">${p.draft?`<button class="btn" data-a="ttpub" data-id="${p.id}">Publish</button>`:`<button class="btn ghost" data-a="tfeat" data-id="${p.id}">${p.feat?'★ Unfeature':'☆ Feature'}</button>`}<button class="btn ghost" data-a="ttedit" data-id="${p.id}">Edit</button><button class="btn ghost" data-a="ttdel" data-id="${p.id}">Delete</button></div>`:''}${p.draft?'':ttMore(p)+ttBy(p)}</article>`;
-const ttPrevHtml=()=>{const w=timesWrite||{};return w.data?`<img class="tt-img" src="${w.data}" alt="Photo preview">`:w.img?`<img class="tt-img" src="/api?img=${esc(w.img)}" alt="Current photo">`:'<div class="tt-ph">No photo yet (16:9)</div>'};
+const ttPrevHtml=()=>{const w=timesWrite||{};return w.data?`<img class="tt-img" src="${w.data}" alt="Photo preview">`:w.img?`<img class="tt-img" src="/api?img=${esc(w.img)}" alt="Current photo">`:'<div class="tt-ph">No photo yet (12:5)</div>'};
 function ttPrev(){const e=$('tt-prev');if(e)e.innerHTML=ttPrevHtml()}
-function photoCrop(f,cb){if(!f)return;if(!/^image\//.test(f.type)){toast('Choose an image file');return}
+function photoCrop(f,cb,W0,H0){if(!f)return;if(!/^image\//.test(f.type)){toast('Choose an image file');return}
  if(f.size>20*1048576){toast('That image is over 20 MB. Choose a smaller one.');return}
  const url=URL.createObjectURL(f),im=new Image();
- im.onload=()=>{const W=1280,H=720,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),r=im.width/im.height,t=W/H;let sw=im.width,sh=im.height,sx=0,sy=0;
+ im.onload=()=>{const W=W0||1280,H=H0||720,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),r=im.width/im.height,t=W/H;let sw=im.width,sh=im.height,sx=0,sy=0;
   if(r>t){sw=im.height*t;sx=(im.width-sw)/2}else{sh=im.width/t;sy=(im.height-sh)/2}
   x.drawImage(im,sx,sy,sw,sh,0,0,W,H);URL.revokeObjectURL(url);
   let q=.85,d=c.toDataURL('image/jpeg',q);while(d.length>COVER_CAP&&q>.3){q-=.08;d=c.toDataURL('image/jpeg',q)}
   if(d.length>COVER_CAP){toast('That photo is too detailed to fit under 300 KB. Try a simpler one.');return}
   cb(d)};
  im.onerror=()=>{URL.revokeObjectURL(url);toast('Could not read that photo')};im.src=url}
-function ttPickImg(f){if(!timesWrite)return;photoCrop(f,d=>{if(timesWrite){timesWrite.img='';timesWrite.data=d;ttPrev()}})}
+function ttPickImg(f){if(!timesWrite)return;photoCrop(f,d=>{if(timesWrite){timesWrite.img='';timesWrite.data=d;ttPrev()}},1440,600)}
 /* Feature Picks photo (16:9): pieces and featured posts */
 let fpPh=null;
 const fpState=(k,img,tag)=>{if(!fpPh||fpPh.key!==k)fpPh={key:k,img:img||'',data:'',tag:tag||''};return fpPh};
 const ftagBox=()=>`<label>Feature tag (optional)</label><div class="filters" id="f-ftag">${['Article','Essay','Review','Recommendation','Post'].map(t=>`<button type="button" class="chip" data-a="ftagpick" data-t="${t}" aria-pressed="${fpPh.tag===t}">${t}</button>`).join('')}</div>`;
-const fpPrevHtml=()=>{const w=fpPh||{};return w.data?`<img class="tt-img" src="${w.data}" alt="Photo preview">`:w.img?`<img class="tt-img" src="/api?img=${esc(w.img)}" alt="Current photo">`:'<div class="tt-ph">No photo yet (16:9)</div>'};
+const fpPrevHtml=()=>{const w=fpPh||{};return w.data?`<img class="tt-img tt-f" src="${w.data}" alt="Photo preview">`:w.img?`<img class="tt-img tt-f" src="/api?img=${esc(w.img)}" alt="Current photo">`:'<div class="tt-ph tt-f">No photo yet (16:9)</div>'};
 const fpPhotoBox=(k,img)=>{fpState(k,img);return `<label for="fp-file">Photo (16:9, optional)</label><div id="fp-prev">${fpPrevHtml()}</div><div class="actions"><input type="file" id="fp-file" accept="image/*"><button type="button" class="link" data-a="fpnophoto">Remove photo</button></div>`};
 function fpPickImg(f){if(!fpPh)return;photoCrop(f,d=>{if(fpPh){fpPh.img='';fpPh.data=d;const e=$('fp-prev');if(e)e.innerHTML=fpPrevHtml()}})}
 app.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id&&e.target.id.startsWith('tq-')){e.preventDefault();const bt=e.target.parentElement.querySelector('[data-op="tans"]');if(bt)bt.click()}});
@@ -1698,9 +1700,9 @@ function ttForm(){const w=timesWrite,wr=tRole('writer'),ar=tRole('artist'),pb=[.
  return `<section class="panel"><h2>${w.draft?'Edit draft':w.id?'Edit piece':'New piece for the Times'}</h2>
  <label for="tt-sec">Section</label><select id="tt-sec">${TT_SEC.filter(x=>x[0]!=='magazine'||w.sec==='magazine').map(x=>`<option value="${x[0]}"${x[0]===w.sec?' selected':''}>${x[1]}</option>`).join('')}</select>
  <label for="tt-kind">Type</label><select id="tt-kind">${TT_KINDS.map(k=>`<option${k===(w.kind||'Article')?' selected':''}>${k}</option>`).join('')}</select>
- <label for="tt-file">Photo (16:9, optional)</label><div id="tt-prev">${ttPrevHtml()}</div>
+ <label for="tt-file">Photo (12:5, optional)</label><div id="tt-prev">${ttPrevHtml()}</div>
  <div class="actions"><input type="file" id="tt-file" accept="image/*"><button class="link" data-a="ttnophoto">Remove photo</button></div>
- <p class="hint">Any photo works (up to 20 MB). It is cropped to 16:9 from the center and shrunk to fit under 300 KB.</p>
+ <p class="hint">Any photo works (up to 20 MB). It is cropped to 12:5 from the center and shrunk to fit under 300 KB.</p>
  <label for="tt-title">Headline</label><input id="tt-title" maxlength="140" value="${esc(w.title||'')}"><label style="display:flex;gap:8px;align-items:center;font-weight:600;margin-top:10px"><input type="checkbox" id="tt-team" style="width:auto"${w.teamOnly?' checked':''}> 🔒 Team only (hidden from people who are not on the team)</label>
  <label for="tt-issue">Issue</label><select id="tt-issue">${ISS(w.issue)}</select>
  ${crField('by')}
