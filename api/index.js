@@ -451,7 +451,7 @@ const sendReset = (to, link) => sendMail(to, "Reset your Tangerine Takes passwor
   `Someone asked to reset your password.\n\nOpen this link within 1 hour to choose a new one:\n${link}\n\nIf this was not you, ignore this email.`,
   `<p>Someone asked to reset your password.</p><p><a href="${link}">Choose a new password</a> (valid for 1 hour)</p><p>If this was not you, ignore this email.</p>`);
 
-export default async function handler(req, res) {
+async function run(req, res) {
   if (req.method === "GET" && req.query && req.query.img) {
     const iid = String(req.query.img).replace(/[^a-z0-9]/gi, "").slice(0, 20);
     try {
@@ -471,7 +471,7 @@ export default async function handler(req, res) {
   if (typeof body === "string") { try { body = JSON.parse(body); } catch (e) { return send({ error: "Bad request" }); } }
   if (!body || typeof body !== "object") return send({ error: "Bad request" });
   const a = String(body.a || ""), d = body.d && typeof body.d === "object" ? body.d : {};
-  const origin = "https://" + (req.headers["x-forwarded-host"] || req.headers.host);
+  const origin = "https://tangerinetakes.vercel.app";
 
   let loaded;
   try { loaded = await load(); } catch (e) { console.error("Storage error:", e.message); return send({ error: "Storage is not set up yet" }); }
@@ -664,7 +664,7 @@ export default async function handler(req, res) {
         if (!to || to.id === m.id) bad("Cannot message that account");
         if (!t) bad("Write a message first");
         if (blockedSet(db, m.id).has(to.id)) bad("You cannot message this person");
-        db.msgs.push({ id: id8(), from: m.id, to: to.id, t, ts: Date.now(), read: false });
+        db.msgs.push({ id: id8(), from: m.id, to: to.id, t, ts: Date.now(), read: false }); if (db.msgs.length > 5000) db.msgs.splice(0, db.msgs.length - 5000);
         break;
       }
       case "read": {
@@ -2065,4 +2065,27 @@ export default async function handler(req, res) {
   if (dirty) await save(db, raw);
   if (mails.length) await Promise.allSettled(mails.map(f => f()));
   return send(out(db, uid, extra));
+}
+const NO_LOCK = new Set(["state", "club", "tpage", "tpagedrop", "backup", "backupimg"]);
+async function withLock(fn) {
+  const tok = randomUUID();
+  let got = false;
+  for (let i = 0; i < 40 && !got; i++) {
+    got = (await redis.set("tg:lock", tok, { nx: true, px: 15000 })) === "OK";
+    if (!got) await new Promise(r => setTimeout(r, 100 + Math.random() * 150));
+  }
+  if (!got) return null;
+  try { return await fn(); }
+  finally { try { if ((await redis.get("tg:lock")) === tok) await redis.del("tg:lock"); } catch (e) {} }
+}
+export default async function handler(req, res) {
+  let b = req.body;
+  if (typeof b === "string") { try { b = JSON.parse(b); } catch (e) { b = null; } }
+  const a = b && typeof b === "object" ? String(b.a || "") : "";
+  if (req.method !== "POST" || NO_LOCK.has(a)) return run(req, res);
+  const r = await withLock(() => run(req, res));
+  if (r === null) {
+    res.setHeader("content-type", "application/json");
+    res.status(200).send(JSON.stringify({ error: "The site is busy, please try again" }));
+  }
 }
