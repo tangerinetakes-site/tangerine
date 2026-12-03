@@ -516,6 +516,13 @@ html[data-size="xl"] #tg{zoom:1.25}
 .prevwrap .panel.panel{border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;background:transparent!important;padding:10px 0!important}.prevwrap .panel.panel:last-child{border-bottom:0!important}
 .brand{position:relative}.shat{position:absolute;left:-7px;top:-9px;font-size:17px;transform:rotate(-18deg);pointer-events:none;line-height:1}
 @keyframes cf{to{transform:translateY(110vh) rotate(540deg)}}
+#tg .evcar{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#tg .evcar::-webkit-scrollbar{display:none}
+#tg .evcar>section{flex:0 0 100%;box-sizing:border-box;scroll-snap-align:start;margin:0!important}
+.evdots{display:flex;justify-content:center;gap:8px;margin-top:8px}
+.evdot{width:9px;height:9px;padding:0;border-radius:50%;border:0;background:var(--line);cursor:pointer;min-height:0}
+.evdot[aria-pressed="true"]{background:var(--o);transform:scale(1.25)}
+@keyframes evfall{0%{transform:translate3d(0,-10vh,0) rotate(0)}100%{transform:translate3d(var(--dx),112vh,0) rotate(var(--rot))}}
 </style>
 </head>
 <body>
@@ -575,8 +582,12 @@ secretsanta:['Everyone is matched with one mystery person and sends them 1 to 3 
 };
 const evTpl=k=>{const t=EV_TPL[k]||['A seasonal event for the community. Take part, share your takes and have fun.','Press Join this event.\n1. Read the posts and prompts below.\n2. Answer, vote or add your own.\n3. Come back any time to see what others said.','Be kind. Mark spoilers.'];return '## What this event is\n'+t[0]+'\n\n## How to join\n'+t[1]+'\n\n## Dates and rules\n'+t[2]};
 const evLeft=t=>{const d=t-Date.now();if(d<=0)return 'now';const m=Math.floor(d/6e4),h=Math.floor(m/60),dd=Math.floor(h/24);return dd>=1?'in '+dd+' day'+(dd===1?'':'s'):h>=1?'in '+h+' hour'+(h===1?'':'s'):'in '+Math.max(1,m)+' min'};
-const evPinAt=e=>{const p=e.f&&e.f.pin;if(!p)return 0;if(p.at)return p.at;const f=e.f;return e.kind==='secretsanta'?[!f.giveOk&&f.giveAt,!f.recvOk&&f.recvAt,!f.revealed&&f.revealAt].find(Boolean)||0:0};
-const evPinBox=()=>{const L=(db.events||[]).filter(e=>stOf(e)==='live'&&e.f&&e.f.pin);if(!L.length)return'';return L.map(e=>{const at=evPinAt(e),lab=e.f.pin.label||(e.kind==='secretsanta'?'Next step':'');return `<section class="panel" style="background:var(--os);margin:0 0 10px"><b>${evEmoji(e.kind)} ${esc(e.title)}</b>${at?`<div>${lab?esc(lab)+' ':''}<b>${evLeft(at)}</b></div>`:''}<div class="actions"><button class="btn" data-a="event" data-id="${e.id}">${me()?'Open':'See details'}</button></div></section>`}).join('')};
+const evPinAt=e=>{const p=e.f&&e.f.pin;if(p&&p.at)return p.at;const f=e.f;return f&&e.kind==='secretsanta'?[!f.giveOk&&f.giveAt,!f.recvOk&&f.recvAt,!f.revealed&&f.revealAt].find(Boolean)||0:0};
+const evPinBox=()=>{const L=(db.events||[]).filter(e=>stOf(e)==='live');if(!L.length)return'';const cards=L.map(e=>{const f=e.f||{},at=evPinAt(e),lab=(f.pin&&f.pin.label)||(e.kind==='secretsanta'?'Next step':''),m=me();
+ const btn=e.kind==='wrapped'?(m?`<button class="btn" data-a="wrapped" data-id="${db.me}">See my Wrapped 🎁</button>`:`<button class="btn" data-a="join">Log in to see your Wrapped</button>`):(m?`<button class="btn" data-a="event" data-id="${e.id}">${f.inEv?'Open':({predictions:'Make predictions',trivia:'Play trivia',bestof:'Fill in my best of',resolutions:'My resolutions',secretsanta:'Join Secret Santa'})[e.kind]||'Join'}</button>`:`<button class="btn" data-a="join">Sign up or log in to join</button><button class="btn ghost" data-a="event" data-id="${e.id}">See details</button>`);
+ return `<section class="panel" style="background:var(--os);margin:0 0 10px">📌 <b>${evEmoji(e.kind)} ${esc(e.title)}</b>${at?`<div>${lab?esc(lab)+' ':''}<b>${evLeft(at)}</b></div>`:''}${m&&f.nudge?'<p class="hint" style="margin:4px 0 0"><b>🔔 '+esc(nudgeTxt(f.nudge))+'</b></p>':''}${e.kind==='secretsanta'&&m&&f.inEv&&!f.me&&!f.giveOk?'<p class="hint" style="margin:4px 0 0"><b>⏰ Send your wishlist so you’re not left out.</b></p>':''}<div class="actions">${btn}</div></section>`});
+ if(cards.length<2)return cards.join('');
+ return `<div style="margin:0 0 10px"><div class="evcar" id="evcar" role="region" aria-label="Live events">${cards.join('')}</div><div class="evdots">${cards.map((_,i)=>`<button type="button" class="evdot" data-evdot="${i}" aria-label="Event ${i+1}" aria-pressed="${i===0}"></button>`).join('')}</div></div>`};
 const evRecap=(e,f)=>{const n=id=>user(id).name,L=['# '+e.title+': recap','',(f.part?f.part.joined+' joined, '+f.part.done+' took part.':'')];
  if(e.kind==='predictions'){(f.cats||[]).forEach(c=>{const w=c.win>=0?c.opts[c.win]:c.winO;L.push('- '+c.name+': '+(w||'not announced yet'))});if((f.board||[]).length){L.push('','Leaderboard');f.board.slice(0,3).forEach((r,i)=>L.push((i+1)+'. '+n(r.id)+' ('+r.n+' right)'))}}
  else if(e.kind==='trivia'){L.push('Leaderboard');(f.board||[]).slice(0,3).forEach((r,i)=>L.push((i+1)+'. '+n(r.id)+' ('+r.n+'/'+f.total+')'))}
@@ -598,6 +609,26 @@ const CHEER_SAVE=['Saved! 🍊','All saved 🍊','Got it, saved ✨','Saved. Nic
 const CHEER_JOIN=['Welcome in! 🍊','You’re in! 🎉','Joined! Have fun 🍊','Yay, you joined! ✨'];
 function friendlyErr(e){e=String(e||'');if(!e||e.length>160||/TypeError|ReferenceError|SyntaxError|undefined|\bnull\b|JSON|ECONN|ENOENT|stack|Internal|Unexpected|fetch|\bat [\w.]+\(/i.test(e))return'Oops, that didn’t save. Tap the button to try again 🍊';return e}
 function seasonHat(){if(db&&db.seasonOff)return'';const m=new Date().getMonth(),h={0:'🎆',1:'💘',2:'🌸',5:'🌈',6:'☀️',9:'🎃',10:'🍂',11:'🎅'}[m];return h?`<span class="shat" aria-hidden="true">${h}</span>`:''}
+/* Live events carousel on Home (2 or more events): scrolls by itself, pauses when touched, dots to jump */
+let evCarI=0,evCarPause=0;
+function evCarDots(i){document.querySelectorAll('.evdot').forEach((d,k)=>d.setAttribute('aria-pressed',k===i))}
+function evCarFix(){const c=document.getElementById('evcar');if(!c)return;const n=c.children.length;if(evCarI>=n)evCarI=0;c.scrollLeft=evCarI*c.clientWidth;evCarDots(evCarI)}
+setInterval(()=>{const c=document.getElementById('evcar');if(!c||document.hidden||Date.now()<evCarPause)return;if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;const n=c.children.length,w=c.clientWidth;if(n<2||!w)return;evCarI=(Math.round(c.scrollLeft/w)+1)%n;c.scrollTo({left:evCarI*w,behavior:'smooth'})},4500);
+document.addEventListener('scroll',e=>{const c=e.target;if(!c||c.id!=='evcar')return;const w=c.clientWidth;if(!w)return;evCarI=Math.round(c.scrollLeft/w);evCarDots(evCarI)},true);
+['pointerdown','touchstart','wheel','mouseover','focusin'].forEach(t=>document.addEventListener(t,e=>{if(e.target.closest&&e.target.closest('#evcar'))evCarPause=Date.now()+9000},{passive:true,capture:true}));
+document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest('[data-evdot]');if(!d)return;const c=document.getElementById('evcar');if(!c)return;evCarPause=Date.now()+9000;evCarI=+d.dataset.evdot;c.scrollTo({left:evCarI*c.clientWidth,behavior:'smooth'})});
+/* Falling effect on event pages: snow for Secret Santa and winter, leaves for fall, and so on. Off if the device asks for less motion. */
+const EV_FX={secretsanta:['❄️','❅','❆'],cozy:['❄️','❅','❆'],fall:['🍂','🍁','🍃'],spring:['🌸','🌷','🌼'],summer:['☀️','🌻','🍦'],horror:['🎃','🦇','👻'],valentines:['💕','💗','💘'],pride:['🌈','🏳️‍🌈','💛'],womens:['🩷','🌸','✨'],predictions:['🏆','⭐','✨'],trivia:['🧠','❓','💡'],bestof:['🏅','⭐','✨'],resolutions:['🎯','✨','💪'],wrapped:['🎁','✨','🍊'],custom:['🍊','✨']};
+function evFx(){const e=view.n==='event'?eventOf(view.id):null,k=e&&EV_FX[e.kind]?e.kind:'',old=document.getElementById('evfx');
+ if(!k||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)){if(old)old.remove();return}
+ if(old&&old.dataset.k===k)return;if(old)old.remove();
+ const E=EV_FX[k],snow=k==='secretsanta'||k==='cozy',w=document.createElement('div');w.id='evfx';w.dataset.k=k;w.setAttribute('aria-hidden','true');
+ w.style.cssText='position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:40';
+ for(let i=0;i<(snow?30:22);i++){const p=document.createElement('span'),d=snow?14+Math.random()*10:10+Math.random()*8;
+  p.textContent=E[i%E.length];
+  p.style.cssText='position:absolute;top:0;left:'+Math.random()*100+'%;font-size:'+(snow?10+Math.random()*16:16+Math.random()*14)+'px;opacity:'+(.45+Math.random()*.4)+';--dx:'+((Math.random()-.5)*(snow?90:160))+'px;--rot:'+((Math.random()-.5)*(snow?180:540))+'deg;animation:evfall '+d+'s linear '+(-Math.random()*d)+'s infinite;will-change:transform';
+  w.appendChild(p)}
+ document.body.appendChild(w)}
 function confetti(){if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;const E=['🎉','🍊','✨','🎊','⭐'],w=document.createElement('div');w.setAttribute('aria-hidden','true');w.style.cssText='position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9999';for(let i=0;i<36;i++){const p=document.createElement('span');p.textContent=E[i%E.length];p.style.cssText='position:absolute;top:-30px;left:'+Math.random()*100+'%;font-size:'+(16+Math.random()*16)+'px;animation:cf '+(1.8+Math.random()*1.6)+'s ease-in '+Math.random()*.5+'s forwards';w.appendChild(p)}document.body.appendChild(w);setTimeout(()=>w.remove(),4200)}
 function evChip(e){const f=e.f||{},now=Date.now();let t='';
  if(e.kind==='secretsanta'){const c=[[f.giveAt,'Giving opens',f.giveOk],[f.recvAt,'Gifts arrive',f.recvOk],[f.revealAt,'Reveal',f.revealed]].find(z=>z[0]&&z[0]>now&&!z[2]);if(c)t=c[1]+' '+inTxt(c[0]-now)}
@@ -613,7 +644,7 @@ function ssTracker(f,my){const cur=!f.giveOk?1:!f.recvOk?2:!f.revealed?3:4,S=['W
 function evMsg(op,id){const e=eventOf(id),f=(e&&e.f)||{};
  if(op==='tans'||op==='ppick'||op==='rtick'||op==='ssphase')return'';
  if(op==='ejoin')return f.inEv?pickOne(CHEER_JOIN):'You left the event. Come back any time 🍊';
- return {ssjoin:'Wishlist sent! Your Santa will love it 🎅',ssgift:'Gift sent! You’re a great Santa 🎁',ssthanks:'Thank you sent 💌',bsave:'Picks saved! 🏅',rsave:'Resolutions saved. You’ve got this 💪',gans:'Thanks for joining in! 🍊'}[op]||pickOne(CHEER_SAVE)}
+ return {ssjoin:'Wishlist sent! Your Santa will love it 🎅',ssgift:'Gift sent! You’re a great Santa 🎁',ssthanks:'Thank you sent 💌',bsave:'Picks saved! 🏅',rsave:'Resolutions saved. You’ve got this 💪',gans:'Thanks for joining in! 🍊',evpost:'Posted on Home! 🍊'}[op]||pickOne(CHEER_SAVE)}
 function toast(m){const t=$('tg-toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2300)}
 async function api(a,d){
  try{const r=await fetch('/api',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+TOKEN},body:JSON.stringify({a,d})});
@@ -800,7 +831,7 @@ const fAcc=p=>!!(p.fInvite&&p.fInvite.accepted),fWork=p=>!!p.featured||fAcc(p);
 const FTAG='<span class="tag fptag">🍊 #featuredpicks</span>',FBAN='<div class="fpb">🍊 #featuredpicks</div>';
 const meta=(p,big)=>{const u=user(p.by),
  time=`<span>${ago(p._ots||p.ts)}${p.edited&&!p.featured?' <span style="opacity:.6;font-size:.82em">(edited)</span>':''}</span>`,
- rate=`<span class="rate" aria-label="${p.rating} out of 5">${stars(p.rating)}</span>`,
+ rate=p.rating>0?`<span class="rate" aria-label="${p.rating} out of 5">${stars(p.rating)}</span>`:'',
  pr=p.prompt&&promptOf(p.prompt)?`<button class="link" data-a="prompt" data-id="${p.prompt}">💭 ${esc(promptOf(p.prompt).title)}</button>`:'',
  dr=p.draft?'<span class="tag">Draft</span>':'',
  ev=p.event&&eventOf(p.event)?`<button class="tag" data-a="event" data-id="${p.event}">${evEmoji(eventOf(p.event).kind)} ${esc(eventOf(p.event).title)}</button>`:'';
@@ -819,7 +850,7 @@ const feedSeed=Math.random().toString(36).slice(2),fh=id=>{let h=0;const q=id+fe
 function feedView(){const fl=(me()&&me().following)||[];
  const fpl=(db.features||[]).filter(f=>f.status==='published').map(f=>({...f,isFeat:true}));
  const list=db.posts.concat(fpl).filter(p=>filter==='All'||(filter==='Following'?fl.includes(p.by):p.type===filter)).sort((a,b)=>fh(a.id)-fh(b.id));
-  return backupTip()+newTip()+bannerBox()+homeSearch()+timesBanner()+composeView()+pickBanner()+promptBox()+pollBox()+bingoBox()+evPinBox()+evBox()+homeDiscover()+`<div class="filters">${TYPES.concat(me()?['Following']:[]).map(t=>`<button class="chip" data-a="filter" data-t="${t}" aria-pressed="${t===filter}">${t}</button>`).join('')}</div>`+
+  return backupTip()+newTip()+bannerBox()+homeSearch()+timesBanner()+composeView()+pickBanner()+promptBox()+pollBox()+bingoBox()+evPinBox()+homeDiscover()+`<div class="filters">${TYPES.concat(me()?['Following']:[]).map(t=>`<button class="chip" data-a="filter" data-t="${t}" aria-pressed="${t===filter}">${t}</button>`).join('')}</div>`+
  (list.length?(feedPosts=list,feedShown='IntersectionObserver' in window?Math.min(feedWant,list.length):list.length,`<div id="feed-list">${list.slice(0,feedShown).map(p=>card(p)).join('')}</div>${feedShown<list.length?'<div id="more" style="height:1px"></div>':''}`):`<p class="empty">${filter==='Following'?'Nothing here yet. Follow a few people to fill this feed.<br><button class="link" data-a="searchview">Find people 🔍</button>':'No fruit on the tree yet. Be the first to post.'}</p>`)}
 
 const postMenu=p=>{const u=me();if(!u)return'';const own=u.id===p.by,adm=isAdmin();if(!own&&!adm&&p.draft)return'';
@@ -865,6 +896,7 @@ function profileView(u){const mine=me()&&me().id===u.id, posts=db.posts.filter(p
  ${mine?streaksSection():''}
  ${bingoShares(u)}
  ${thatShares(u)}
+ ${evShares(u)}
  ${mine?`<section class="panel"><h2>Edit your profile</h2><label for="e-name">Display name</label><input id="e-name" maxlength="30" value="${esc(u.name)}">
  <label for="e-handle">Username</label><input id="e-handle" maxlength="20" value="${esc(u.handle)}">
  <label for="e-bio">Short bio</label><textarea id="e-bio" maxlength="160" style="min-height:70px">${esc(u.bio)}</textarea>
@@ -2052,6 +2084,25 @@ function evPrevEnd(e,f){const id=e.id,t=stOf(e);
  else b+=`<p class="hint" style="margin:0 0 8px">Members see this, minus drafts. Nothing is saved.</p><div class="actions"><button class="btn${evPrevId===id?'':' ghost'}" data-a="evprev" data-id="${id}" aria-pressed="${evPrevId===id}">${evPrevId===id?'Hide preview':'Show preview'}</button></div>${evPrevId===id?`<div inert class="prevwrap" style="margin-top:10px;pointer-events:none;user-select:none">${evFeat(e,true).replace(/ id="/g,' data-pid="')}</div>`:''}`;
  if(t==='draft')b+=`<div class="actions" style="margin-top:12px">${evSt(id,'live','Post live')}</div><p class="hint" style="margin:6px 0 0">Happy with it? Post live so members can see it.</p>`;
  return b+'</div>'}
+/* Share bar on every event: post it on Home, show it on the profile, and see what others shared */
+const evShareBar=(e,f,m,id)=>{if(!m||(!f.inEv&&e.kind!=='wrapped'))return'';const k=e.kind,mp=(db.posts||[]).find(p=>p.by===m.id&&p.event===id&&p.evShare);
+ let h='<div style="margin-top:18px;padding-top:12px;border-top:1px dashed var(--line)"><h3 style="margin:0 0 4px">📣 Share what you did</h3><p class="hint" style="margin:0 0 8px">'+(k==='secretsanta'?'Post it on Home. Use the Share buttons above to put things on your profile.':k==='wrapped'?'Post your Wrapped on Home.':'Post it on Home, show it on your profile, or both.')+'</p><div class="actions">';
+ if(k!=='secretsanta'&&k!=='wrapped')h+=evBtn(id,'share',f.shared?'✅ On my profile · tap to remove':'Share on my profile',f.canShare||f.shared?'':' disabled title="Take part first"','btn ghost');
+ h+=evBtn(id,'evpost',mp?'Update my Home post':'Post it on Home 🍊',k==='wrapped'?' data-y="'+new Date().getFullYear()+'"':'','btn');
+ if(mp)h+=`<button class="btn ghost" data-a="open" data-id="${mp.id}">See my post</button>`;
+ h+='</div>';
+ if(k!=='secretsanta'&&k!=='wrapped'&&(f.pub||[]).length)h+='<p style="margin:14px 0 4px"><b>Shared by members</b></p>'+f.pub.map(o=>`<div style="margin:0 0 10px"><b>${esc(user(o.id).name)}</b>${(o.lines||[]).slice(0,8).map(l=>`<div>• ${esc(l)}</div>`).join('')}</div>`).join('');
+ return h+'</div>'};
+/* Event shares on a member's profile */
+const evShares=u=>{const L=[];(db.events||[]).forEach(e=>{const f=e.f;if(!f)return;let lines=[];
+ if(e.kind==='secretsanta'){const o=(f.shares||[]).find(z=>z.id===u.id);if(!o)return;
+  const rc=a=>(a||[]).map(r=>r.t+(r.c?' ('+r.c+')':'')+(r.why?' - '+r.why:'')).join('; ');
+  if(o.wish)lines.push('🎁 Wishlist: '+o.wish.map(w=>w.c+': '+w.t).join('; '));
+  if(o.got)lines.push('🎅 Received: '+rc(o.got.items));if(o.thanks)lines.push('💌 Thank you: '+o.thanks);if(o.sent)lines.push('✅ Gave: '+rc(o.sent.items))}
+ else if(e.kind==='wrapped'){const o=(f.pub||[]).find(z=>z.id===u.id);if(!o)return;L.push(`<div style="margin:0 0 14px"><b>${evEmoji(e.kind)} <button class="link" data-a="wrapped" data-id="${u.id}" data-y="${o.y}">${o.y} Wrapped</button></b></div>`);return}
+ else{const o=(f.pub||[]).find(z=>z.id===u.id);if(!o||!(o.lines||[]).length)return;lines=o.lines}
+ if(lines.length)L.push(`<div style="margin:0 0 14px"><b><button class="link" data-a="event" data-id="${e.id}">${evEmoji(e.kind)} ${esc(e.title)}</button></b>${lines.slice(0,12).map(l=>`<div>• ${esc(l)}</div>`).join('')}</div>`)});
+ return L.length?`<section class="panel"><h2>🎉 From events</h2>${L.join('')}</section>`:''};
 function evFeat(e,asM){let f=e.f;if(!f||!f.on)return'';if(asM)f=Object.assign({},f,{inEv:true,nudge:'',items:f.items?f.items.filter(i=>!i.draft):f.items});const m=me(),ad=isAdmin()&&!asM,id=e.id,live=stOf(e)==='live'||ad;let h='<div style="margin:12px 0 4px;padding-top:10px;border-top:2px solid var(--line)">';
  const login=!m?'<p class="hint">Log in to join in.</p>':'';
  const closeBtn=ad?`<div class="actions">${evBtn(id,'close',f.closed?'Reopen':({predictions:'Close predictions',trivia:'Close & show all answers',bestof:'Close & reveal the tally'}[e.kind]||'Close'),'', 'btn ghost')}</div>`:'';
@@ -2089,7 +2140,7 @@ function evFeat(e,asM){let f=e.f;if(!f||!f.on)return'';if(asM)f=Object.assign({}
    else h+=`<p style="margin:0 0 4px">${q.ans?'Right answer: <b>'+esc(q.ans)+'</b>':'Log in and join to play.'}</p><div class="actions" style="justify-content:center;margin-top:12px">${nb(ci+1,ci+1>=N?'See results':'Next question')}</div>`;
    h+='</div>'}
   else if(N){const sc=f.myScore||0,r=sc/N;
-   h+=`<div style="border:2px solid var(--o);border-radius:16px;padding:18px 16px;text-align:center;background:var(--os)"><div class="hint" style="margin:0 0 6px">All done</div><div style="font-weight:800;font-size:2rem;margin:0 0 4px">${sc} / ${N}</div><p style="margin:0 0 10px">${r===1?'Perfect score! 🏆':r>=0.6?'Nice one! 🎉':'Good try! 🧠'}</p>${qs.map((q,i)=>isA(i)?`<div style="text-align:left;font-size:.92rem;margin:4px 0">${q.ok?'✅':'❌'} ${esc(q.q)} <b>${esc(q.mine)}</b>${!q.ok&&q.ans?' <span class="hint" style="margin:0">(right: '+esc(q.ans)+')</span>':''}</div>`:'').join('')}<div class="actions" style="justify-content:center;margin-top:12px">${m&&f.canShare?evBtn(id,'share',f.shared?'✅ Shared · tap to undo':'Share my score 🎉','','btn'):''}${nb(0,'Review questions','ghost')}</div></div>`}
+   h+=`<div style="border:2px solid var(--o);border-radius:16px;padding:18px 16px;text-align:center;background:var(--os)"><div class="hint" style="margin:0 0 6px">All done</div><div style="font-weight:800;font-size:2rem;margin:0 0 4px">${sc} / ${N}</div><p style="margin:0 0 10px">${r===1?'Perfect score! 🏆':r>=0.6?'Nice one! 🎉':'Good try! 🧠'}</p>${qs.map((q,i)=>isA(i)?`<div style="text-align:left;font-size:.92rem;margin:4px 0">${q.ok?'✅':'❌'} ${esc(q.q)} <b>${esc(q.mine)}</b>${!q.ok&&q.ans?' <span class="hint" style="margin:0">(right: '+esc(q.ans)+')</span>':''}</div>`:'').join('')}<div class="actions" style="justify-content:center;margin-top:12px">${nb(0,'Review questions','ghost')}</div></div>`}
   h+=`<p class="hint" style="margin:0"><b>Leaderboard</b> (${f.players} player${f.players===1?'':'s'}${m?' · you got '+f.myScore+'/'+f.total:''})</p>${evBoard(f.board)}`;
   if(ad)h+=`<label for="evx-t">Questions (one per line)</label><p class="hint" style="margin:0 0 6px">Write the question, then | and the answer. Want other answers to count too? Add another | and the extra answer.<br>Example: Capital of France? | Paris | Paris France</p><textarea id="evx-t" style="min-height:120px" placeholder="Who directed Jaws? | Steven Spielberg&#10;Capital of France? | Paris | paris france">${esc(f.src||'')}</textarea><div class="actions">${evBtn(id,'tqs','Save questions')}</div>`+closeBtn}
  if(e.kind==='bestof'){
@@ -2105,6 +2156,7 @@ function evFeat(e,asM){let f=e.f;if(!f||!f.on)return'';if(asM)f=Object.assign({}
   h+=closeBtn}
  if(e.kind==='secretsanta')h+=ssFeat(f,m,ad,id,login,closeBtn);
  if(['horror','valentines','pride','womens','cozy','spring','summer','fall','custom'].includes(e.kind))h+=gFeat(e,f,m,ad,id,login);
+ if(!asM)h+=evShareBar(e,f,m,id);
  if(!ad&&f.inEv)h+=`<div style="margin-top:18px;text-align:right"><button class="link" style="font-size:.8rem;font-weight:500;opacity:.8" data-a="evop" data-id="${id}" data-op="ejoin" data-leave="1">Leave this event</button><p class="hint" style="margin:2px 0 0;font-size:.75rem">Leaving keeps your answers.</p></div>`;
  if(ad)h+=evPrevEnd(e,f);
  return h+'</div>'}
@@ -2403,7 +2455,7 @@ function render(){
  const tt=view.n==='times';$('tg').classList.toggle('intimes',tt);$('tg').classList.toggle('li',!!me()&&!tt);document.title=tt?ttTitle():'Tangerine Takes';app.innerHTML=(tt?'':bar())+body+(tt?'':legalFoot());if(sqFocus&&view.n==='search'){sqFocus=false;const qi=$('s-q');if(qi){qi.focus({preventScroll:true});const l=qi.value.length;try{qi.setSelectionRange(l,l)}catch(e){}}}if(view.n==='settings')setCollapse();nudgeBar();if(view.n==='idcard')idDraw();{const s2=$('tg-s2');if(s2)s2.style.display=me()?'none':'block';fitTitle()}if(tt){ttInd();ttCar();fbInit()}else{ttLast=null;fbS=null}hbInit();
  if(obs){obs.disconnect();obs=null}
  const mo=$('more');if(mo){obs=new IntersectionObserver(es=>{if(es[0].isIntersecting)loadMore()},{rootMargin:'500px'});obs.observe(mo)}
- try{autoRestore()}catch(e){}initRte();const ft=$('f-text');if(ft)grow(ft);
+ try{autoRestore()}catch(e){}try{evFx()}catch(e){}try{evCarFix()}catch(e){}initRte();const ft=$('f-text');if(ft)grow(ft);
 }
 
 /* Back buttons: go to the page you actually came from (and where you were scrolled). If the person opened this page directly, the old fixed destination is used. */
@@ -2773,6 +2825,7 @@ app.addEventListener('click',async e=>{
    if(!sent)ln.push('','⚠ Nobody has sent picks yet.');
    ln.push('','Picks lock for everyone once delivered.','OK = go ahead · Cancel = stop');
    if(!confirm(ln.join('\n')))return}
+  if(op==='evpost')v.y=+b.dataset.y||0;
   if(op==='eremove'){v.u=b.dataset.u;if(!confirm('Remove this member from the event? Their answers are kept and they can join again.'))return}
   if(op==='ehow'){const w=$('evx-how');v.text=w?w.value:''}
   if(op==='ppick'||op==='pwin'){v.c=b.dataset.c;v.i=+b.dataset.i}
@@ -2794,7 +2847,7 @@ app.addEventListener('click',async e=>{
   if(op==='ssadd'){v.c=$('ss-ac').value;v.t=$('ss-at').value;v.why=$('ss-aw').value}
   if(op==='ssdel')v.a=b.dataset.x;
   if(op==='ssreset'&&!confirm('Start over? Assignments, gifts and thank-you notes are cleared. Wishlists stay.'))return;
-  const y=window.scrollY;if(await api('evact',v)){if(op==='ssjoin')ssUI.wish=0;if(op==='ssgift')ssUI.gift=0;if(op==='ssthanks')ssUI.thx=0;const mg=evMsg(op,id);if(mg)toast(mg);if(['ssjoin','ssgift','bsave','rsave'].includes(op))confetti();render();window.scrollTo(0,y)}}
+  const y=window.scrollY;if(await api('evact',v)){if(op==='ssjoin')ssUI.wish=0;if(op==='ssgift')ssUI.gift=0;if(op==='ssthanks')ssUI.thx=0;const mg=evMsg(op,id);if(mg)toast(mg);if(['ssjoin','ssgift','bsave','rsave','evpost'].includes(op))confetti();render();window.scrollTo(0,y)}}
  else if(a==='setseason'){if(await api('setseason',{off:b.dataset.off==='1'})){toast(b.dataset.off==='1'?'Seasonal logo is off':'Seasonal logo is on 🎅');render()}}
  else if(a==='trvnext'){trvIdx[id]=+b.dataset.i;{const e0=eventOf(id),f0=(e0&&e0.f)||{};if(f0.total&&+b.dataset.i>=f0.total&&(f0.myScore||0)/f0.total>=0.6)confetti()}render();window.scrollTo(0,Math.max(0,window.scrollY))}
  else if(a==='evprev'){evPrevId=evPrevId===id?'':id;const y=window.scrollY;render();window.scrollTo(0,y)}
