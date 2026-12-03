@@ -1,6 +1,6 @@
 import { Redis } from "@upstash/redis";
 import { gzipSync, gunzipSync } from "node:zlib";
-import nodemailer from "nodemailer"; import { evView, evCase, evPurge } from "./evx.js";
+import nodemailer from "nodemailer"; import { evView, evCase, evPurge, evCleanup } from "./evx.js";
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 
 const redis = Redis.fromEnv({ automaticDeserialization: false });
@@ -1883,11 +1883,11 @@ async function run(req, res) {
         db.events.push({ id: id8(), title, desc, kind, by: uid, ts: Date.now(), status: d.draft ? "draft" : "live" });
         break;
       }
-      case "delevent": {
+            case "delevent": {
         if (!isAdmin()) bad("Admins only");
-        
-        x => x.id !== d.id);
+        db.events = db.events.filter(x => x.id !== d.id);
         db.posts.forEach(p => { if (p.event === d.id) delete p.event; });
+        evCleanup(db);
         break;
       }
 
