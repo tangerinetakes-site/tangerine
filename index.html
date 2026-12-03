@@ -512,6 +512,8 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .hd-p .link{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tg .hd-p .hint{overflow-wrap:anywhere}
 #tg .hd-p .btn{margin-top:6px}
+.panel .panel{border:1px solid color-mix(in srgb,var(--o) 25%,transparent)!important;background:color-mix(in srgb,var(--o) 7%,transparent)!important;border-radius:10px!important;padding:10px 12px!important;box-shadow:none!important}
+.prevwrap .panel.panel{border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;background:transparent!important;padding:10px 0!important}.prevwrap .panel.panel:last-child{border-bottom:0!important}
 </style>
 </head>
 <body>
@@ -2060,7 +2062,7 @@ function evFeat(e,asM){let f=e.f;if(!f||!f.on)return'';if(asM)f=Object.assign({}
   else if(N){const sc=f.myScore||0,r=sc/N;
    h+=`<div style="border:2px solid var(--o);border-radius:16px;padding:18px 16px;text-align:center;background:var(--os)"><div class="hint" style="margin:0 0 6px">All done</div><div style="font-weight:800;font-size:2rem;margin:0 0 4px">${sc} / ${N}</div><p style="margin:0 0 10px">${r===1?'Perfect score! 🏆':r>=0.6?'Nice one! 🎉':'Good try! 🧠'}</p>${qs.map((q,i)=>isA(i)?`<div style="text-align:left;font-size:.92rem;margin:4px 0">${q.ok?'✅':'❌'} ${esc(q.q)} <b>${esc(q.mine)}</b>${!q.ok&&q.ans?' <span class="hint" style="margin:0">(right: '+esc(q.ans)+')</span>':''}</div>`:'').join('')}<div class="actions" style="justify-content:center;margin-top:12px">${nb(0,'Review questions','ghost')}</div></div>`}
   h+=`<p class="hint" style="margin:0"><b>Leaderboard</b> (${f.players} player${f.players===1?'':'s'}${m?' · you got '+f.myScore+'/'+f.total:''})</p>${evBoard(f.board)}`;
-  if(ad)h+=`<label for="evx-t">Questions (one per line: Question | right answer | wrong answer | wrong answer ...)</label><textarea id="evx-t" style="min-height:120px" placeholder="Who directed Jaws? | Steven Spielberg&#10;Capital of France? | Paris | paris france">${esc(f.src||'')}</textarea><div class="actions">${evBtn(id,'tqs','Save questions')}</div>`+closeBtn}
+  if(ad)h+=`<label for="evx-t">Questions (one per line)</label><p class="hint" style="margin:0 0 6px">Write the question, then | and the answer. Want other answers to count too? Add another | and the extra answer.<br>Example: Capital of France? | Paris | Paris France</p><textarea id="evx-t" style="min-height:120px" placeholder="Who directed Jaws? | Steven Spielberg&#10;Capital of France? | Paris | paris france">${esc(f.src||'')}</textarea><div class="actions">${evBtn(id,'tqs','Save questions')}</div>`+closeBtn}
  if(e.kind==='bestof'){
   h+=`<h3 style="margin:0 0 6px">🏅 Your best of 2026</h3>${login}<p class="hint" style="margin:0 0 6px">${f.players} member${f.players===1?'':'s'} filled it in so far.</p>`;
   if(m&&!f.closed){(f.slots||[]).forEach(s=>{h+=`<label>${esc(s.label)}</label>`+Array.from({length:s.n},(_,i)=>`<input class="evb" data-s="${s.k}" data-n="${i}" maxlength="160" placeholder="${s.k==='song'?(i+1)+'. song, album or artist':s.n>1?(i+1)+'. title, then a short line':'Your answer'}" value="${esc(s.mine[i]||'')}">`).join('')});h+=`<div class="actions">${evBtn(id,'bsave','Save my picks')}</div>`}
