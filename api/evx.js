@@ -924,7 +924,7 @@ function evPost({ db, k, d, uid, admin, bad, id8, clip }) {
 }
 
 /* the one function the api calls for the "evact" action */
-export function evCase({ db, d, uid, admin, bad, id8, clip, blockedSet }) {
+export function evCase({ db, d, uid, admin, bad, id8, clip, blockedSet }) {   evCleanup(db);
   const k = db.events.find(z => z.id === d.id) || bad("Event not found");
   if (!k.x) k.x = {};
   if (String(d.op || "") === "evpost") { evPost({ db, k, d, uid, admin, bad, id8, clip }); return; }
