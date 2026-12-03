@@ -1,8 +1,13 @@
 /* evx.js: extra features for seasonal events (Awards predictions, Trivia, Best of, Resolutions, Secret Santa).
    All data lives inside the event itself in event.x, so nothing new is needed in META or PIECES.
    Used by api (index.js): see the 6 small edits in api-edits.txt.
-   NEW: item types for seasonal events: tier list, challenge checklist, guess and reveal, Hall of Fame bracket, Emoji Decoder and
-   Soundtrack of My ... (the recommendation card was removed). Search for "NEW:" to find every change. */
+   Search for "NEW:" (earlier changes) and "NEW2:" (this round) to find every change.
+   NEW2 this round:
+     1. Write-in ballots: poll and ballot items can allow members to TYPE their vote or PICK one (flag wi).
+     2. Submission item ("submit"): members submit their thing and tick a consent box. The admin picks the winner.
+        Entries are revealed to everyone only if the submitter consented, and only once the event is closed or a winner is picked.
+     3. Fake Pitch item ("pitch"): the post is a mashup ("Shrek meets Succession"), members pitch it in one line,
+        the community votes for the pitch they would actually watch. Counts and authors show when the event closes. */
 
 const BEST_SLOTS = [
   { k: "tv", label: "Top 5 movies or shows of 2026, ranked", n: 5 },
@@ -15,9 +20,10 @@ const BEST_SLOTS = [
 const SEASON = ["horror", "valentines", "pride", "womens", "cozy", "spring", "summer", "fall", "custom"];
 /* NEW: tier, checklist, guess and link added to every seasonal event */
 /* CHANGED: the recommendation card ("link") is removed. NEW: bracket (Hall of Fame), emoji (Emoji Decoder), soundtrack (Soundtrack of My ...) */
+/* NEW2: submit (Submissions) and pitch (Fake Pitch) added to every seasonal event */
 const gTypes = kind => kind === "horror"
-  ? ["post", "question", "rate", "poll", "thisthat", "bracket", "tier", "checklist", "guess", "emoji", "soundtrack", "list"]
-  : ["post", "question", "rate", "poll", "thisthat", "bracket", "tier", "checklist", "guess", "emoji", "soundtrack", "ballot", "list"];
+  ? ["post", "question", "rate", "poll", "thisthat", "bracket", "tier", "checklist", "guess", "emoji", "soundtrack", "submit", "pitch", "list"]
+  : ["post", "question", "rate", "poll", "thisthat", "bracket", "tier", "checklist", "guess", "emoji", "soundtrack", "submit", "pitch", "ballot", "list"];
 const ROUNDS = ["Quarterfinals", "Semifinals", "Final"];
 const TIERS = ["S", "A", "B", "C", "D"]; /* NEW: tier 0 = S (5 points) ... tier 4 = D (1 point) */
 const SS_CATS = ["Movie", "Show", "Book", "Game", "Song or album", "Anime", "Other"];
@@ -56,7 +62,8 @@ function summ(k, uid) {
     (x.gi || []).filter(g => !g.draft).forEach(g => {
       const r = ((x.gr || {})[g.id] || {})[uid];
       if (g.type === "rate" && r) L.push(g.q + " " + (EV_RATE[k.kind] || "🍊").repeat(rv(r).n) + (rv(r).t ? " " + rv(r).t : ""));
-      if (["poll", "thisthat", "ballot"].includes(g.type) && r !== undefined) L.push(g.q + ": " + g.opts[r]);
+      /* NEW2: a vote can now be a typed write-in (string) instead of an option number */
+      if (["poll", "thisthat", "ballot"].includes(g.type) && r !== undefined) L.push(g.q + ": " + (typeof r === "number" ? g.opts[r] : r));
       if (g.type === "question" && r) L.push(g.q + ": " + r);
       if (g.type === "list") { const m = ((x.gl || {})[g.id] || []).filter(z => z.by === uid).map(z => z.t); if (m.length) L.push(g.q + ": " + m.join(", ")); }
       /* NEW: tier list, checklist and guess lines for sharing */
@@ -69,6 +76,13 @@ function summ(k, uid) {
       if (g.type === "bracket" && r && typeof r === "object") { const n = Object.keys(r).length; if (n) L.push(g.q + ": voted in " + n + " match" + (n === 1 ? "" : "es")); }
       if (g.type === "emoji" && r && typeof r === "object") { const l = (g.pz || []).filter(p => r[p.id]).map(p => p.e + " " + r[p.id]); if (l.length) L.push(g.q + ": " + l.join("; ")); }
       if (g.type === "soundtrack") { const m = ((x.gl || {})[g.id] || []).find(z => z.by === uid); if (m) L.push(g.q + ": " + m.t + (m.why ? " - " + m.why : "")); }
+      /* NEW2: submission and fake pitch lines for sharing. A submission is only shared once it is allowed to be seen (consent + revealed). */
+      if (g.type === "submit") { const m = ((x.gl || {})[g.id] || []).find(z => z.by === uid); if (m) L.push(g.q + ": " + (m.ok && (x.closed || g.win) ? m.t : "submitted") + (g.win === m.id ? " 🏆" : "")); }
+      if (g.type === "pitch") {
+        const m = ((x.gl || {})[g.id] || []).find(z => z.by === uid);
+        if (m) L.push("🎬 " + g.q + ": " + m.t);
+        else if (typeof r === "string" && r) L.push("🎬 " + g.q + ": voted on a pitch");
+      }
     });
   }
   return L;
@@ -222,8 +236,17 @@ export function evView(k, uid, admin) {
       if (g.type === "question") { o.ans = vals.slice(-30).map(([u, t]) => ({ id: u, t })); o.mine = uid && r[uid] ? r[uid] : ""; }
       if (g.type === "rate") { o.n = vals.length; o.avg = vals.length ? vals.reduce((s, [, a]) => s + rv(a).n, 0) / vals.length : 0; o.mine = uid && r[uid] ? rv(r[uid]) : null; o.revs = vals.slice(-20).map(([u, a]) => ({ id: u, n: rv(a).n, t: rv(a).t || "" })); }
       if (["poll", "thisthat", "ballot"].includes(g.type)) {
-        const c = (g.opts || []).map(() => 0); vals.forEach(([, i]) => { if (c[i] !== undefined) c[i]++; });
-        o.total = vals.length; if (g.type !== "ballot" || x.closed || admin) o.counts = c;
+        /* NEW2: votes can be a picked option (number) or a typed write-in (string, only when g.wi is on).
+           Write-ins are grouped by their text. o.mine is the picked option, o.mineO is my typed write-in. */
+        const c = (g.opts || []).map(() => 0), oth = {};
+        vals.forEach(([, i]) => {
+          if (typeof i === "number") { if (c[i] !== undefined) c[i]++; }
+          else if (typeof i === "string" && i) { const key = norm(i); oth[key] = oth[key] || { t: i, n: 0 }; oth[key].n++; }
+        });
+        o.total = vals.length; o.wi = !!g.wi;
+        const mineRaw = uid ? r[uid] : undefined;
+        o.mine = typeof mineRaw === "number" ? mineRaw : -1; o.mineO = typeof mineRaw === "string" ? mineRaw : "";
+        if (g.type !== "ballot" || x.closed || admin) { o.counts = c; o.others = Object.values(oth).sort((a, b) => b.n - a.n).slice(0, 10); }
       }
       if (g.type === "list") o.entries = (gl[g.id] || []).map(e => ({ id: e.id, by: e.by, t: e.t, own: e.by === uid }));
       /* NEW: tier list. Everyone's tiers are averaged (S = 5 points ... D = 1 point). Each item lands in the tier closest to its average. */
@@ -278,6 +301,29 @@ export function evView(k, uid, admin) {
       }
       /* NEW: Soundtrack of My ... : each member adds one song and one line about why; everyone sees the shared playlist. */
       if (g.type === "soundtrack") { o.entries = (gl[g.id] || []).map(z => ({ id: z.id, by: z.by, t: z.t, why: z.why || "", own: z.by === uid })); o.mine = -1; }
+      /* NEW2: Submissions. Each member sends one entry (title + optional details) and ticks consent.
+         Admins see everything. Members always see their own. Everyone else's entries show only if that person consented
+         AND the event is closed or the admin has picked a winner. The winner is shown to everyone (entry text only if they consented). */
+      if (g.type === "submit") {
+        const L = gl[g.id] || [], rev = !!x.closed || !!g.win, mineE = uid ? L.find(z => z.by === uid) : null, w = L.find(z => z.id === g.win);
+        o.mine = -1; o.total = L.length; o.revealed = rev; o.locked = !!g.win;
+        o.myEntry = mineE ? { id: mineE.id, t: mineE.t, why: mineE.why || "", ok: !!mineE.ok } : null;
+        o.entries = L.filter(z => admin || z.by === uid || (rev && z.ok)).map(z => ({ id: z.id, by: z.by, t: z.t, why: z.why || "", ok: !!z.ok, own: z.by === uid, win: g.win === z.id }));
+        o.winner = w ? { id: w.id, by: w.by, t: (w.ok || admin) ? w.t : "", why: (w.ok || admin) ? (w.why || "") : "", private: !w.ok } : null;
+        if (admin) o.noConsent = L.filter(z => !z.ok).length;
+      }
+      /* NEW2: Fake Pitch. The item text is the mashup. Each member adds ONE one-line pitch (adding again replaces it and clears its votes)
+         and votes for ONE pitch they would actually watch (not their own). Vote counts and authors show when the event closes (admins always see them). */
+      if (g.type === "pitch") {
+        const L = gl[g.id] || [], cnt = {}, show = !!x.closed || !!admin;
+        vals.forEach(([, p]) => { if (typeof p === "string") cnt[p] = (cnt[p] || 0) + 1; });
+        o.mine = uid && typeof r[uid] === "string" ? r[uid] : "";
+        o.revealed = !!x.closed; o.total = vals.length;
+        let P = L.map(z => ({ id: z.id, by: (show || z.by === uid) ? z.by : "", t: z.t, own: z.by === uid, n: show ? (cnt[z.id] || 0) : 0, ts: z.ts || 0 }));
+        if (show) P = P.sort((a, b) => b.n - a.n || a.ts - b.ts);
+        o.pitches = P.map(({ ts, ...rest }) => rest);
+        o.winner = x.closed && P.length && P[0].n > 0 ? { id: P[0].id, by: P[0].by, t: P[0].t, n: P[0].n } : null;
+      }
       return o;
     });
   }
@@ -499,7 +545,10 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       /* NEW: how many lines each type allows: tier list 2 to 12 items, checklist 3 to 10 tasks, guess up to 5 accepted answers, others 2 to 8 choices */
       const lim = type === "tier" ? 12 : type === "checklist" ? 10 : type === "guess" ? 5 : 8;
       const opts = String(d.o || "").split("\n").map(l => clip(l, type === "checklist" ? 100 : 80)).filter(Boolean).slice(0, lim);
-      if ((type === "poll" || type === "ballot") && opts.length < 2) bad("Add at least 2 choices, one per line");
+      /* NEW2: write-ins (d.wi): a ballot or poll can let members type their own vote. A ballot with write-ins may start with 0 or 1 listed choices. */
+      const wi = (type === "ballot" || type === "poll") && !!d.wi;
+      if (type === "poll" && opts.length < 2) bad("Add at least 2 choices, one per line");
+      if (type === "ballot" && opts.length < (wi ? 0 : 2)) bad("Add at least 2 choices, one per line (or turn on write-in votes)");
       if (type === "thisthat" && opts.length !== 2) bad("This or that needs exactly 2 choices, one per line");
       if (type === "tier" && opts.length < 2) bad("Add at least 2 things to rank, one per line (up to 12)");
       if (type === "checklist" && opts.length < 3) bad("Add 3 to 10 tasks, one per line");
@@ -518,7 +567,7 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       x.gi.unshift({
         id: id8(), type, q, ...(d.draft ? { draft: true } : {}), body: clip(d.b, 600),
         opts: ["poll", "thisthat", "ballot", "tier", "checklist", "bracket"].includes(type) ? opts : [],
-        ...(type === "guess" ? { acc: opts } : {}), ...(type === "bracket" ? { rd: 0 } : {}), ...(type === "emoji" ? { pz } : {}), ts: Date.now()
+        ...(type === "guess" ? { acc: opts } : {}), ...(type === "bracket" ? { rd: 0 } : {}), ...(type === "emoji" ? { pz } : {}), ...(wi ? { wi: true } : {}), ts: Date.now()
       });
       return;
     }
@@ -529,7 +578,19 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       const g = item(), r = x.gr[g.id] || (x.gr[g.id] = {});
       if (g.type === "question") { const t = clip(d.t, 500); if (!t) bad("Write your answer first"); r[uid] = t; return; }
       if (g.type === "rate") { const n = parseInt(d.n, 10); if (n === 0) { delete r[uid]; return; } if (!(n >= 1 && n <= 5)) bad("Pick 1 to 5"); r[uid] = { n, t: clip(d.t, 300) }; return; }
-      if (["poll", "thisthat", "ballot"].includes(g.type)) { const i = parseInt(d.i, 10); if (!(i >= 0 && i < g.opts.length)) bad("Pick a choice"); if (r[uid] === i) delete r[uid]; else r[uid] = i; return; }
+      if (["poll", "thisthat", "ballot"].includes(g.type)) {
+        /* NEW2: typed vote (d.o). Only when the item allows write-ins. If the text matches a listed choice, it counts as that choice.
+           d.clear removes my vote. Picking (d.i) works as before: tapping the same choice again removes it. */
+        if (d.clear) { delete r[uid]; return; }
+        if (d.o !== undefined) {
+          if (!g.wi) bad("Write-in votes are not allowed here, pick one of the choices");
+          const t = clip(d.o, 80); if (!t) bad("Type your vote first");
+          const at = g.opts.findIndex(o => fuzz(o) !== "" && fuzz(o) === fuzz(t));
+          r[uid] = at >= 0 ? at : t;
+          return;
+        }
+        const i = parseInt(d.i, 10); if (!(i >= 0 && i < g.opts.length)) bad("Pick a choice"); if (r[uid] === i) delete r[uid]; else r[uid] = i; return;
+      }
       /* NEW: tier list. d.ii = which item, d.ti = which tier (0 = S ... 4 = D). Tapping the same tier again removes it. */
       if (g.type === "tier") {
         const ii = parseInt(d.ii, 10), ti = parseInt(d.ti, 10);
@@ -571,6 +632,13 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       }
       /* NEW: guess and reveal. You can change your answer until the event is closed. */
       if (g.type === "guess") { const t = clip(d.t, 100); if (!t) bad("Type your answer first"); r[uid] = t; return; }
+      /* NEW2: Fake Pitch vote. d.e = pitch id. One vote per member, not for your own pitch. Tapping the same pitch again removes the vote. */
+      if (g.type === "pitch") {
+        const p = (x.gl[g.id] || []).find(z => z.id === d.e) || bad("Pitch not found");
+        if (p.by === uid) bad("You can't vote for your own pitch");
+        if (r[uid] === p.id) delete r[uid]; else r[uid] = p.id;
+        return;
+      }
       bad("Nothing to answer here");
     }
     /* NEW: admin locks the open bracket round and starts the next one (d.back = go back a round) */
@@ -595,6 +663,44 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       l.push({ id: id8(), by: uid, t, why, ts: Date.now() });
       return;
     }
+    /* NEW2: Submissions. One entry per member (sending again replaces it). d.t = title, d.why = optional details or link, d.ok = consent
+       to be shown to everyone after reveal. Locked once the admin has picked a winner. */
+    if (op === "gsub") {
+      member(); open();
+      const g = item(); if (g.type !== "submit") bad("Not a submission");
+      if (g.win) bad("A winner has been picked, so submissions are locked");
+      const t = clip(d.t, 120), why = clip(d.why, 1000), ok = !!d.ok;
+      if (!t) bad("Add your title or entry first");
+      const l = x.gl[g.id] || (x.gl[g.id] = []), mine = l.find(z => z.by === uid);
+      if (mine) { mine.t = t; mine.why = why; mine.ok = ok; mine.ts = Date.now(); return; }
+      if (l.length >= 200) bad("This is full");
+      l.push({ id: id8(), by: uid, t, why, ok, ts: Date.now() });
+      return;
+    }
+    /* NEW2: admin picks the best submission as the winner (d.e = entry id). Pick the same one again, or send d.clear, to undo. */
+    if (op === "gpick") {
+      if (!admin) bad("Admins only");
+      const g = item(); if (g.type !== "submit") bad("Not a submission");
+      if (d.clear) { delete g.win; return; }
+      const e = (x.gl[g.id] || []).find(z => z.id === d.e) || bad("Entry not found");
+      if (g.win === e.id) delete g.win; else g.win = e.id;
+      return;
+    }
+    /* NEW2: Fake Pitch. One one-line pitch per member (adding again replaces it and clears the votes it had, so nobody can swap it after winning votes). */
+    if (op === "gpitch") {
+      member(); open();
+      const g = item(); if (g.type !== "pitch") bad("Not a fake pitch");
+      const t = clip(d.t, 160);
+      if (!t) bad("Write your one-line pitch first");
+      const l = x.gl[g.id] || (x.gl[g.id] = []), mine = l.find(z => z.by === uid);
+      if (mine) {
+        if (mine.t !== t) { const r = x.gr[g.id] || {}; Object.keys(r).forEach(u => { if (r[u] === mine.id) delete r[u]; }); }
+        mine.t = t; mine.ts = Date.now(); return;
+      }
+      if (l.length >= 100) bad("This one is full");
+      l.push({ id: id8(), by: uid, t, ts: Date.now() });
+      return;
+    }
     if (op === "gladd") {
       member(); open();
       const g = item(); if (g.type !== "list") bad("Not a shared list");
@@ -610,6 +716,7 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       const g = item(), l = x.gl[g.id] || [], e = l.find(z => z.id === d.e);
       if (!e) bad("Entry not found");
       if (e.by !== uid && !admin) bad("Only the person who added it can remove it");
+      if (g.type === "submit" && g.win === e.id) delete g.win; /* NEW2: removing the winning entry clears the winner */
       x.gl[g.id] = l.filter(z => z.id !== d.e);
       return;
     }
@@ -751,7 +858,13 @@ export function evPurge(db, id) {
     const x = k.x; if (!x) return;
     if (x.pp) delete x.pp[id]; if (x.ta) delete x.ta[id]; if (x.bo) delete x.bo[id]; if (x.rs) delete x.rs[id]; if (x.rsh) delete x.rsh[id]; if (x.sh) delete x.sh[id]; if (x.jn) delete x.jn[id];
     Object.values(x.gr || {}).forEach(r => { delete r[id]; });
-    Object.keys(x.gl || {}).forEach(g => { x.gl[g] = x.gl[g].filter(e => e.by !== id); });
+    /* NEW2: also drop any Fake Pitch votes for this person's pitches, and clear a submission win if their entry was the winner */
+    Object.keys(x.gl || {}).forEach(g => {
+      const mine = (x.gl[g] || []).filter(e => e.by === id).map(e => e.id);
+      if (mine.length && x.gr && x.gr[g]) Object.keys(x.gr[g]).forEach(u => { if (mine.includes(x.gr[g][u])) delete x.gr[g][u]; });
+      const it = (x.gi || []).find(z => z.id === g); if (it && it.win && mine.includes(it.win)) delete it.win;
+      x.gl[g] = x.gl[g].filter(e => e.by !== id);
+    });
     const s = x.ss; if (s) {
       if (s.joined) delete s.joined[id];
       if (s.gifts) delete s.gifts[id]; if (s.thanks) delete s.thanks[id]; if (s.mix) delete s.mix[id]; if (s.share) delete s.share[id];
