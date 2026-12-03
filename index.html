@@ -23,6 +23,13 @@
 #tg .evth-horror .panel,#tg .panel.evth-horror{border:2px solid transparent!important;background:linear-gradient(var(--bg),var(--bg)) padding-box,linear-gradient(135deg,#7B3FC4,#6BBF3A) border-box!important}
 #tg .evth-horror .panel .panel,#tg .evth-horror .panel[style*="background:var(--os)"],#tg .evth-horror div[style*="background:var(--os)"]{border:2px solid transparent!important;background:linear-gradient(135deg,rgba(123,63,196,.14),rgba(107,191,58,.14)) padding-box,linear-gradient(var(--bg),var(--bg)) padding-box,linear-gradient(135deg,#7B3FC4,#6BBF3A) border-box!important}
 #tg .evth-horror [style*="border-top"][style*="var(--line)"],#tg .evth-horror hr{border-image:linear-gradient(90deg,#7B3FC4,#6BBF3A) 1!important;border-radius:0}
+/* Resolutions card: a grid of up to 12 boxes */
+.rgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0}
+.rgrid input{min-width:0;width:100%;margin:0}
+.rt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:84px;padding:8px 6px;border:2px solid var(--line);border-radius:12px;background:var(--os);color:inherit;font:inherit;font-size:.84rem;line-height:1.25;text-align:center;overflow-wrap:anywhere}
+button.rt{cursor:pointer}
+.rt.on{border-color:var(--o);background:color-mix(in srgb,var(--o) 14%,var(--bg))}.rt.on span{text-decoration:line-through;opacity:.75}
+@media(max-width:380px){.rgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #tg .evth-horror .prevwrap .panel{background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important}
 .evth-valentines{--o:#E8588A;--od:#B8326A;--os:#FCEBF1;--line:#F6C0D3;--btn:#fff}:root[data-theme="dark"] .evth-valentines{--o:#E8588A;--od:#F19BB9;--os:#4A2328;--line:#83364B}@media(prefers-color-scheme:dark){:root:not([data-theme]) .evth-valentines{--o:#E8588A;--od:#F19BB9;--os:#4A2328;--line:#83364B}}
 .evth-womens{--o:#B83280;--od:#86205E;--os:#F6E6F0;--line:#E4B1CF;--btn:#fff}:root[data-theme="dark"] .evth-womens{--o:#B83280;--od:#D484B3;--os:#401B26;--line:#6B2346}@media(prefers-color-scheme:dark){:root:not([data-theme]) .evth-womens{--o:#B83280;--od:#D484B3;--os:#401B26;--line:#6B2346}}
@@ -565,7 +572,7 @@ const me=()=>db.me?db.profiles.find(u=>u.id===db.me):null;
 const postById=id=>db.posts.find(x=>x.id===id)||(db.drafts||[]).find(x=>x.id===id);
 const promptOf=id=>(db.prompts||[]).find(x=>x.id===id);
 const eventOf=id=>(db.events||[]).find(x=>x.id===id);
-const EV_KINDS=[['predictions','🏆','Awards predictions'],['wrapped','🎁','Wrapped (year in review)'],['horror','🎃','Horror week'],['secretsanta','🎅','Secret Santa, media edition'],['bestof','🏅','Year-end best of all'],['trivia','🧠','Trivia night'],['resolutions','🎯','New Year media resolutions'],['valentines','💘','Valentines'],['pride','🏳️‍🌈','Pride Month'],['womens','🩷','Women\'s History Month'],['cozy','❄️','Winter: Cozy Season'],['spring','🌸','Spring: Spring Refresh'],['summer','☀️','Summer: Summer Soundtrack'],['fall','🍂','Fall: Fall Back In'],['custom','🍊','Other event']];
+const EV_KINDS=[['predictions','🏆','Awards predictions'],['wrapped','🎁','Wrapped (year in review)'],['horror','🎃','Horror week'],['secretsanta','🎅','Secret Santa, media edition'],['bestof','🏅','Year-end best of all'],['trivia','🧠','Trivia night'],['resolutions','🎆','New Year media resolutions'],['valentines','💘','Valentines'],['pride','🏳️‍🌈','Pride Month'],['womens','🩷','Women\'s History Month'],['cozy','❄️','Winter: Cozy Season'],['spring','🌸','Spring: Spring Refresh'],['summer','☀️','Summer: Summer Soundtrack'],['fall','🍂','Fall: Fall Back In'],['custom','🍊','Other event']];
 const EV_PRE={
 secretsanta:['Secret Santa','Everyone is matched with one mystery person and recommends them 1 to 3 picks. No spending required.',['Wishlist: add up to 3 wants, each with a category, plus an optional “never recommend” note. You can’t see anyone else’s wishlist yet.','Giving: opens at the date the admin sets, or when the admin presses “Allow giving now”. You become the Secret Santa of a mystery person, see their wishlist and send them your picks.','Receiving: opens at its own date or with “Deliver gifts now”. You get every gift sent to you, a surprise gift from the team matched to your wishlist (3 if your Santa didn’t send in time), and a chance to say thank you.']],
 bestof:['Best of 2026','Rank your favorite media of the year. Pairs with Wrapped, which shows each member their own year in review.',['Your top 5 movies or shows of 2026, ranked, with one line on each.','Your top 3 books and top 3 games of the year.','The song or album you played the most.','Your most overrated pick of 2026.','The underrated pick everyone should have watched, read or played.','One thing from 2026 you want more of in 2027.']],
@@ -583,7 +590,7 @@ const EV_TPL={
 predictions:['Members pick who they think will win in each category. When the winners are announced, the leaderboard shows who guessed best.','Press Join this event.\n1. Pick one nominee in each category (you can change your pick until the category has a winner).\n2. Check the leaderboard after the winners are announced.','Picks close when the admin closes the event. One pick per category.'],
 trivia:['A fun trivia night. Answer each question, one try each.','Press Join this event.\n1. Type your answer to each question.\n2. You get one try per question.\n3. See your score and the leaderboard when it closes.','Answers are not case sensitive. Spelling should be close.'],
 bestof:['Share your favourite movies, shows, books, games and music of the year.','Press Join this event.\n1. Fill in your picks, one box at a time.\n2. Save them. You can edit until the event closes.\n3. When it closes, see what the community loved most.','You do not have to fill in every box.'],
-resolutions:['Write your media resolutions for the new year and tick them off as you go.','Press Join this event.\n1. Write up to 12 resolutions.\n2. Tick them off through the year.\n3. Share your list if you want others to see it.','Keep them kind to yourself. Small goals count.'],
+resolutions:['Write your media resolutions for the new year and tick them off as you go.','Press Join this event.\n1. Fill in up to 12 boxes with your resolutions. They become your card.\n2. Tick them off through the year.\n3. Your card is saved in your Diary and on your profile for a year, even after the event ends.','Keep them kind to yourself. Small goals count.'],
 secretsanta:['Everyone is matched with one mystery person and sends them 1 to 3 gifts. No spending required.','Press Join this event.\n1. Send your wishlist: up to 3 wants, each with a category, plus an optional never recommend note.\n2. When giving opens, you become the Secret Santa of a mystery person. Read their wishlist and send 1 to 3 picks, each with a line on why.\n3. When gifts are delivered, open yours, say thank you, and see who your Santa was on reveal day.','Wishlists lock when giving opens. Picks lock when gifts are delivered. Be kind and keep it fun.'],
 };
 const evTpl=k=>{const t=EV_TPL[k]||['A seasonal event for the community. Take part, share your takes and have fun.','Press Join this event.\n1. Read the posts and prompts below.\n2. Answer, vote or add your own.\n3. Come back any time to see what others said.','Be kind. Mark spoilers.'];return '## What this event is\n'+t[0]+'\n\n## How to join\n'+t[1]+'\n\n## Dates and rules\n'+t[2]};
@@ -624,7 +631,7 @@ document.addEventListener('scroll',e=>{const c=e.target;if(!c||c.id!=='evcar')re
 ['pointerdown','touchstart','wheel','mouseover','focusin'].forEach(t=>document.addEventListener(t,e=>{if(e.target.closest&&e.target.closest('#evcar'))evCarPause=Date.now()+9000},{passive:true,capture:true}));
 document.addEventListener('click',e=>{const ar=e.target.closest&&e.target.closest('[data-evarr]');if(ar){const c=document.getElementById('evcar');if(!c)return;const n=c.children.length,w=c.clientWidth;if(n<2||!w)return;evCarPause=Date.now()+9000;evCarI=(Math.round(c.scrollLeft/w)+(+ar.dataset.evarr)+n)%n;c.scrollTo({left:evCarI*w,behavior:'smooth'});return}const d=e.target.closest&&e.target.closest('[data-evdot]');if(!d)return;const c=document.getElementById('evcar');if(!c)return;evCarPause=Date.now()+9000;evCarI=+d.dataset.evdot;c.scrollTo({left:evCarI*c.clientWidth,behavior:'smooth'})});
 /* Falling effect on event pages: snow for Secret Santa and winter, leaves for fall, and so on. Off if the device asks for less motion. */
-const EV_FX={secretsanta:['❄️','❅','❆'],cozy:['❄️','❅','❆'],fall:['🍂','🍁','🍃'],spring:['🌸','🌷','🌼'],summer:['☀️','🌻','🍦'],horror:['🎃','🦇','👻'],valentines:['💕','💗','💘'],pride:['🌈','🏳️‍🌈','💛'],womens:['🩷','🌸','✨'],predictions:['🏆','⭐','✨'],trivia:['🧠','❓','💡'],bestof:['🏅','⭐','✨'],resolutions:['🎯','✨','💪'],wrapped:['🎁','✨','🍊'],custom:['🍊','✨']};
+const EV_FX={secretsanta:['❄️','❅','❆'],cozy:['❄️','❅','❆'],fall:['🍂','🍁','🍃'],spring:['🌸','🌷','🌼'],summer:['☀️','🌻','🍦'],horror:['🎃','🦇','👻'],valentines:['💕','💗','💘'],pride:['🌈','🏳️‍🌈','💛'],womens:['🩷','🌸','✨'],predictions:['🏆','⭐','✨'],trivia:['🧠','❓','💡'],bestof:['🏅','⭐','✨'],resolutions:['🎆','✨','🎇'],wrapped:['🎁','✨','🍊'],custom:['🍊','✨']};
 /* Burst mode: falls for a few seconds when an event is opened, and again (shorter) after a member sends or taps something. Never constant. */
 const EV_FX_OPEN=5,EV_FX_TAP=3;let evFxSeen='';
 function evFxBurst(kind,secs){if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -910,6 +917,7 @@ function profileView(u){const mine=me()&&me().id===u.id, posts=db.posts.filter(p
  ${mine?streaksSection():''}
  ${bingoShares(u)}
  ${thatShares(u)}
+ ${resCardsHtml(u,mine)}
  ${evShares(u)}
  ${mine?`<section class="panel"><h2>Edit your profile</h2><label for="e-name">Display name</label><input id="e-name" maxlength="30" value="${esc(u.name)}">
  <label for="e-handle">Username</label><input id="e-handle" maxlength="20" value="${esc(u.handle)}">
@@ -1175,6 +1183,10 @@ return `<section class="panel"><h2>Appearance</h2><p class="hint" style="margin-
  <section class="panel"><h2>Delete account</h2><p class="hint">This permanently deletes your profile, posts, comments and messages.</p><label for="da-pw">Password</label><input id="da-pw" type="password" autocomplete="current-password"><div class="actions"><button class="btn danger" data-a="delacct">Delete my account</button></div></section>`}
 const PL={Movie:['movie','movies'],Documentary:['documentary','documentaries'],Book:['book','books'],Game:['game','games'],Show:['show','shows'],Anime:['anime','anime'],Music:['music','music'],Musical:['musical','musicals'],Internet:['internet post','internet posts'],Other:['other post','other posts']};
 const yr=p=>new Date(p.ts).getFullYear();
+/* Resolutions card saved on a member's profile for a year (u.resCards). Tiles are tappable for the owner while the event still exists. */
+const rCard=(c,mine)=>{const n=c.items.length,d=c.items.filter(i=>i.done).length,ev=typeof eventOf==='function'?eventOf(c.id):null,can=mine&&ev&&stOf(ev)!=='draft';
+ return `<div class="evth evth-resolutions" style="margin:0 0 10px"><p style="margin:0 0 4px"><b>${esc(c.title)}</b> <span class="hint" style="margin:0">${c.y} · ${d}/${n} done</span></p><div class="rgrid">${c.items.map((r,i)=>can?`<button type="button" class="rt${r.done?' on':''}" data-a="evop" data-id="${c.id}" data-op="rtick" data-i="${i}" aria-pressed="${!!r.done}">${r.done?'✅':'⬜'}<span>${esc(r.t)}</span></button>`:`<div class="rt${r.done?' on':''}">${r.done?'✅':'⬜'}<span>${esc(r.t)}</span></div>`).join('')}</div></div>`};
+const resCardsHtml=(u,mine)=>{const l=(u.resCards||[]).filter(c=>c&&c.items&&c.items.length&&Date.now()-c.ts<365*864e5);return l.length?`<section class="panel"><h2>🎆 ${mine?'My':esc(u.name)+"'s"} resolutions</h2>${l.map(c=>rCard(c,mine)).join('')}<p class="hint" style="margin:0">Saved for a year from the day it was made.</p></section>`:''};
 function diaryView(u){const mine=me()&&me().id===u.id,sl=mine?getStreaks().flatMap(st=>(st.entries||[]).map(e=>({local:1,type:st.cat,media:e.title,rating:e.rating,text:e.text,ts:e.ts}))):[],all=db.posts.filter(p=>p.by===u.id).concat(sl).sort((a,b)=>b.ts-a.ts);
  const years=[...new Set(all.map(yr))].sort((a,b)=>b-a),inY=all.filter(p=>dyear==='All'||yr(p)===+dyear);
  const cats=TYPES.slice(1),l=inY.filter(p=>dcat==='All'||p.type===dcat);
@@ -1182,7 +1194,7 @@ function diaryView(u){const mine=me()&&me().id===u.id,sl=mine?getStreaks().flatM
  return `<div class="actions" style="margin:0 0 14px"><button class="btn ghost" data-a="profile" data-id="${u.id}" data-back="1">← Back</button><button class="btn ghost" data-a="watch" data-id="${u.id}">📌 Watchlist</button>${mine?`<button class="btn ghost" data-a="streaks" data-id="${u.id}">🔥 Streaks</button>`:''}</div>
  <section class="panel"><h2>${mine?'My diary':esc(u.name)+"'s diary"}</h2>
  <div class="filters" style="margin:10px 0"><select id="dyear" aria-label="Year" style="width:auto"><option value="All">All years</option>${years.map(y=>`<option${String(y)===String(dyear)?' selected':''}>${y}</option>`).join('')}</select><select id="dcat" aria-label="Category" style="width:auto">${['All',...cats].map(t=>`<option value="${t}"${t===dcat?' selected':''}>${t==='All'?'All categories':t+' ('+inY.filter(p=>p.type===t).length+')'}</option>`).join('')}</select></div>
- <p style="margin:0"><b>${n}</b> ${word} ${dyear==='All'?'logged so far':'in '+dyear}</p></section>`+
+ <p style="margin:0"><b>${n}</b> ${word} ${dyear==='All'?'logged so far':'in '+dyear}</p></section>`+resCardsHtml(u,mine)+
  (l.length?`<section class="panel dlist">${l.map(p=>p.local?`<div class="cm" style="align-items:center;flex-wrap:wrap"><span style="flex:1 1 240px"><b>${esc(p.type)} - ${esc(p.media)}</b> - <span class="rate">${stars(p.rating)}</span> <span class="tag">🔥 streak</span>${p.text?`<br><span class="hint">${esc(p.text)}</span>`:''}</span><span class="hint" style="margin:0">${new Date(p.ts).toLocaleDateString()}</span></div>`:`<div class="cm" style="align-items:center;flex-wrap:wrap"><button class="link" data-a="open" data-id="${p.id}" style="flex:1 1 240px;text-align:left">${esc(p.type)} - ${esc(p.media)} - <span class="rate">${stars(p.rating)}</span></button><span class="hint" style="margin:0">${new Date(p.ts).toLocaleDateString()}</span></div>`).join('')}</section>`:'<p class="empty">Nothing peeled yet. Share your take to start your diary.</p>')}
 const forgotView=()=>`<section class="panel"><h2>Forgot password</h2><p class="hint">Enter your username or the email you signed up with. We will email you a reset link.</p><label for="fg-w">Username or email</label><input id="fg-w" autocapitalize="none"><div class="actions"><button class="btn" data-a="sendforgot">Email me a link</button><button class="btn ghost" data-a="join">Back</button></div></section>`;
 const resetView=()=>`<section class="panel"><h2>Choose a new password</h2><label for="rs-p">New password</label><input id="rs-p" type="password" autocomplete="new-password" placeholder="At least 6 characters"><div class="actions"><button class="btn" data-a="doreset">Save and log in</button></div></section>`;
@@ -2163,6 +2175,7 @@ const evShareBar=(e,f,m,id)=>{if(!m||(!f.inEv&&e.kind!=='wrapped'))return'';cons
  return h+'</div>'};
 /* Event shares on a member's profile */
 const evShares=u=>{const L=[];(db.events||[]).forEach(e=>{const f=e.f;if(!f)return;let lines=[];
+ if(e.kind==='resolutions'&&(u.resCards||[]).some(c=>c.id===e.id))return;
  if(e.kind==='secretsanta'){const o=(f.shares||[]).find(z=>z.id===u.id);if(!o)return;
   const rc=a=>(a||[]).map(r=>r.t+(r.c?' ('+r.c+')':'')+(r.why?' - '+r.why:'')).join('; ');
   if(o.wish)lines.push('🎁 Wishlist: '+o.wish.map(w=>w.c+': '+w.t).join('; '));
@@ -2218,9 +2231,12 @@ function evFeat(e,asM){let f=e.f;if(!f||!f.on)return'';if(asM)f=Object.assign({}
   else if(!f.closed)h+='<p class="hint">The tally of everyone\'s picks shows when the event closes.</p>';
   h+=closeBtn}
  if(e.kind==='resolutions'){
-  h+=`<h3 style="margin:0 0 6px">🎯 My resolutions</h3>${login}<p class="hint" style="margin:0 0 6px">${f.players} member${f.players===1?'':'s'} joined · ${f.done}/${f.total} ticked off together.</p>`;
-  if(m){if(f.mine.length)h+=f.mine.map((r,i)=>`<div class="cm"><button class="chip" data-a="evop" data-id="${id}" data-op="rtick" data-i="${i}" aria-pressed="${!!r.done}">${r.done?'✅':'⬜'}</button><span style="flex:1;${r.done?'text-decoration:line-through;opacity:.7':''}">${esc(r.t)}</span></div>`).join('');
-   if(!f.closed)h+=`<label for="evx-t">Write up to 12, one per line</label><textarea id="evx-t" style="min-height:110px" placeholder="Read 12 books&#10;Watch 5 classics">${esc(f.mine.map(r=>r.t).join('\n'))}</textarea><div class="actions">${evBtn(id,'rsave',f.mine.length?'Update my list':'Save my resolutions')}</div>`}
+  h+=`<h3 style="margin:0 0 6px">🎆 My resolutions</h3>${login}<p class="hint" style="margin:0 0 6px">${f.players} member${f.players===1?'':'s'} joined · ${f.done}/${f.total} ticked off together.</p>`;
+  if(m){
+   if(f.mine.length)h+=`<div class="rgrid">${f.mine.map((r,i)=>`<button type="button" class="rt${r.done?' on':''}" data-a="evop" data-id="${id}" data-op="rtick" data-i="${i}" aria-pressed="${!!r.done}">${r.done?'✅':'⬜'}<span>${esc(r.t)}</span></button>`).join('')}</div><p class="hint" style="margin:2px 0 6px">Tap a box to tick it off. Your card is saved in your Diary and on your profile for a year, even after the event ends.</p>`;
+   if(!f.closed){
+    const vals=f.mine.map(r=>r.t),form=`<div class="rgrid">${Array.from({length:12},(_,k)=>`<input class="rsin" maxlength="100" aria-label="Resolution ${k+1}" placeholder="${k+1}" value="${esc(vals[k]||'')}">`).join('')}</div><div class="actions">${evBtn(id,'rsave',f.mine.length?'Update my card':'Save my card')}</div><p class="hint" style="margin:4px 0 0">Fill in up to 12 boxes. Empty boxes are skipped.</p>`;
+    h+=f.mine.length?`<details style="margin:10px 0 0"><summary style="cursor:pointer;font-weight:700">✏️ Edit my card</summary>${form}</details>`:`<p style="margin:6px 0 0;font-weight:700">Fill in your resolutions</p>${form}`}}
   h+=closeBtn}
  if(e.kind==='secretsanta')h+=ssFeat(f,m,ad,id,login,closeBtn);
  if(['horror','valentines','pride','womens','cozy','spring','summer','fall','custom'].includes(e.kind))h+=gFeat(e,f,m,ad,id,login);
@@ -2899,7 +2915,7 @@ app.addEventListener('click',async e=>{
   if(op==='ppick'||op==='pwin'){v.c=b.dataset.c;v.i=+b.dataset.i}
   if(op==='tans'){v.q=b.dataset.c;const ti=$('tq-'+v.q);v.t=ti?ti.value.trim():'';if(!v.t){toast('Type your answer first');return}}
   if(op==='rtick')v.i=+b.dataset.i;
-  if(op==='rsave')v.items=t?t.value.split('\n'):[];
+  if(op==='rsave')v.items=[...app.querySelectorAll('.rsin')].map(i=>i.value);
   if(op==='bsave'){v.e={};app.querySelectorAll('.evb').forEach(i=>{(v.e[i.dataset.s]=v.e[i.dataset.s]||[])[+i.dataset.n]=i.value.trim()})}
   if(op==='ssjoin'){v.wants=[0,1,2].map(i=>({c:$('ss-wc'+i).value,t:$('ss-wt'+i).value.trim()})).filter(w=>w.t);v.never=$('ss-n').value}
   if(op==='ssgift')v.recs=[0,1,2].map(i=>({c:$('ss-rc'+i).value,t:$('ss-rt'+i).value.trim(),why:$('ss-rw'+i).value.trim()})).filter(r=>r.t||r.why);
