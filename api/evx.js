@@ -941,4 +941,4 @@ function resCard(db, k, uid, clip) {
   const old = (u.resCards || []).find(c => c.id === k.id);
   u.resCards = (u.resCards || []).filter(c => c.id !== k.id);
   u.resCards.push({ id: k.id, title: clip(k.title, 80), y: old ? old.y : new Date().getFullYear(), items: l.map(i => ({ t: i.t, done: !!i.done })), ts: old ? old.ts : Date.now() });
-  if (u.resCards.length > 5) u.resCards = u.resCards.slice(-5);
+  if (u.resCards.length > 5) u.resCards = u.resCards.slice(-5); }  /* removes resolutions cards and shared posts whose event no longer exists */ export function evCleanup(db) {   const ids = new Set((db.events || []).map(e => e.id));   db.users.forEach(u => { if (u.resCards) u.resCards = u.resCards.filter(c => ids.has(c.id)); });   db.posts = db.posts.filter(p => !(p.evShare && p.event && !ids.has(p.event))); }
