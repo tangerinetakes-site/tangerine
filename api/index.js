@@ -10,7 +10,7 @@ const PIECES = ["users", "posts", "lists", "msgs", "clubs", "cmsgs", "features",
 /* CHANGED: "issues" added (Zine issues, written by Editorial) */
 /* CHANGED: "events" added (seasonal events: awards predictions, Wrapped, horror week, custom) */
 /* CHANGED: "meets" added (Parties: watch party, listening party, read-along, game night) */
-const META = ["reports", "pick", "picks", "suspended", "sessions", "resets", "fails", "core", "admins", "mods", "banner", "prompts", "polls", "bingos", "reposts", "about", "times", "crew", "tstaff", "pitchOpen", "subOpen", "joinOff", "idOn", "idqr", "issues", "legal", "asks", "askOpen", "swaps", "events", "takes", "guesses", "challenges", "meets"];
+const META = ["reports", "pick", "picks", "suspended", "sessions", "resets", "fails", "core", "admins", "mods", "banner", "prompts", "polls", "bingos", "reposts", "about", "times", "crew", "tstaff", "pitchOpen", "subOpen", "joinOff", "idOn", "idqr", "issues", "legal", "asks", "askOpen", "swaps", "events", "takes", "guesses", "challenges", "meets", "seasonOff"];
 const pack = v => gzipSync(JSON.stringify(v)).toString("base64");
 const unpack = s => JSON.parse(gunzipSync(Buffer.from(s, "base64")).toString());
 async function load() {
@@ -52,7 +52,7 @@ async function load() {
   if (!Array.isArray(db.guesses)) db.guesses = [];
   if (!Array.isArray(db.challenges)) db.challenges = [];
   if (!Array.isArray(db.meets)) db.meets = [];
-  db.askOpen = !!db.askOpen;
+  db.askOpen = !!db.askOpen;             db.seasonOff = !!db.seasonOff;
   if (typeof db.idqr !== "string") db.idqr = "";
   /* CHANGED: "team" added so the lead admin can turn The Team section on and off */
   /* CHANGED: "swaps" added so the lead admin can turn Swaps on and off from Home */
@@ -333,7 +333,7 @@ function out(db, uid, extra) {
         return db.asks.filter(q => q.a || rv || (h && q.h === h)).slice().sort((x, y) => y.ts - x.ts)
           .map(q => ({ id: q.id, q: q.q, a: q.a || "", ts: q.ts, at: q.at || 0, ab: q.ab || "", mine: !!h && q.h === h }));
       })(),
-      askOpen: !!db.askOpen,
+      askOpen: !!db.askOpen,             seasonOff: !!db.seasonOff,
       swaps: db.swaps.filter(s => !bs.has(s.by)).slice().sort((x, y) => y.ts - x.ts).map(s => ({
         ...s,
         recs: (s.recs || []).filter(r => !bs.has(r.by)).map(r => ({ ...r, likedBy: (r.likedBy || []).filter(x => !bs.has(x)) }))
@@ -1471,6 +1471,11 @@ export default async function handler(req, res) {
         const m = me(), x = db.asks.find(k => k.id === d.id) || bad("Question not found");
         if (!canReviewPitch(db, m.id) && !(x.h === askHash(m.id) && !x.a)) bad("Not allowed");
         db.asks = db.asks.filter(k => k !== x);
+        break;
+      }
+          case "setseason": {
+        if (!isOwner()) bad("Lead admin only");
+        db.seasonOff = !!d.off;
         break;
       }
       case "setaskopen": {
