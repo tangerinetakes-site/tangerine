@@ -26,6 +26,7 @@
 .evth-spring{--o:#6DAE2F;--od:#3F7A12;--os:#EDF5E6;--line:#C8E0B0;--btn:#14300A}:root[data-theme="dark"] .evth-spring{--o:#6DAE2F;--od:#A7CE82;--os:#2F3614;--line:#46611E}@media(prefers-color-scheme:dark){:root:not([data-theme]) .evth-spring{--o:#6DAE2F;--od:#A7CE82;--os:#2F3614;--line:#46611E}}
 .evth-summer{--o:#12B3C4;--od:#0A7685;--os:#E3F6F8;--line:#A5E2E9;--btn:#06303A}:root[data-theme="dark"] .evth-summer{--o:#12B3C4;--od:#71D1DC;--os:#1B3734;--line:#186468}@media(prefers-color-scheme:dark){:root:not([data-theme]) .evth-summer{--o:#12B3C4;--od:#71D1DC;--os:#1B3734;--line:#186468}}
 .evth-fall{--o:#B7620B;--od:#7A3E05;--os:#F6ECE2;--line:#E4C3A2;--btn:#fff}:root[data-theme="dark"] .evth-fall{--o:#B7620B;--od:#D4A16D;--os:#40250C;--line:#6A3B0C}@media(prefers-color-scheme:dark){:root:not([data-theme]) .evth-fall{--o:#B7620B;--od:#D4A16D;--os:#40250C;--line:#6A3B0C}}
+.prevwrap{border-top:2px dashed var(--o);padding-top:8px}.prevwrap .panel{border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:10px 0!important;margin:0!important}.prevwrap .panel:last-child{border-bottom:0!important}
 .evth-secretsanta{--o:#E8453C;--od:#D63A2F;--os:#FFEEEB;--line:#EF6A60;--btn:#fff}:root[data-theme="dark"] .evth-secretsanta{--o:#F0584E;--od:#FF9A8F;--os:#3A1C1A;--line:#D9544A}@media(prefers-color-scheme:dark){:root:not([data-theme]) .evth-secretsanta{--o:#F0584E;--od:#FF9A8F;--os:#3A1C1A;--line:#D9544A}}
 .evth-secretsanta::before{content:"";display:block;height:10px;border-radius:6px;margin-bottom:10px;background:repeating-linear-gradient(45deg,#E8453C 0 12px,#fff 12px 24px,#1F8A4C 24px 36px,#fff 36px 48px)}
 .evth-pride::before{content:"";display:block;height:6px;border-radius:6px;margin-bottom:10px;background:linear-gradient(90deg,#e40303,#ff8c00,#ffed00,#008026,#004dff,#750787)}
@@ -1416,7 +1417,8 @@ const ftagBox=()=>`<label>Feature tag (optional)</label><div class="filters" id=
 const fpPrevHtml=()=>{const w=fpPh||{};return w.data?`<img class="tt-img" src="${w.data}" alt="Photo preview">`:w.img?`<img class="tt-img" src="/api?img=${esc(w.img)}" alt="Current photo">`:'<div class="tt-ph">No photo yet (16:9)</div>'};
 const fpPhotoBox=(k,img)=>{fpState(k,img);return `<label for="fp-file">Photo (16:9, optional)</label><div id="fp-prev">${fpPrevHtml()}</div><div class="actions"><input type="file" id="fp-file" accept="image/*"><button type="button" class="link" data-a="fpnophoto">Remove photo</button></div>`};
 function fpPickImg(f){if(!fpPh)return;photoCrop(f,d=>{if(fpPh){fpPh.img='';fpPh.data=d;const e=$('fp-prev');if(e)e.innerHTML=fpPrevHtml()}})}
-app.addEventListener('change',e=>{if(e.target.id==='tt-file'){ttPickImg(e.target.files&&e.target.files[0]);e.target.value=''}else if(e.target.id==='fp-file'){fpPickImg(e.target.files&&e.target.files[0]);e.target.value=''}});
+app.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id&&e.target.id.startsWith('tq-')){e.preventDefault();const bt=e.target.parentElement.querySelector('[data-op="tans"]');if(bt)bt.click()}});
+app.addEventListener('change',e=>{if(e.target.id==='ssprev-sel'){ssPrev=e.target.value;const y=window.scrollY;render();window.scrollTo(0,y);return}if(e.target.id==='tt-file'){ttPickImg(e.target.files&&e.target.files[0]);e.target.value=''}else if(e.target.id==='fp-file'){fpPickImg(e.target.files&&e.target.files[0]);e.target.value=''}});
 
 /* ---------- Flipbook (Times): reader + page uploader ---------- */
 const FB_MAX=30,FB_W=1200,FB_H=1600,FB_CAP=546000,COVER_CAP=410000; /* 3:4 pages, 1200 x 1600, JPEG under ~510 KB each */
@@ -2011,12 +2013,12 @@ function gFeat(e,f,m,ad,id,login){
   h+=`<div class="panel" style="margin:10px 0"><h3 style="margin:0 0 6px">➕ Add to this event</h3><div class="filters">${types.filter(t=>N[t]).map(t=>`<button class="chip" data-a="gxtype" data-k="${t}" aria-pressed="${t===T}">${N[t]}</button>`).join('')}</div><p class="hint" style="margin:6px 0 0">${HP[T]}</p><label for="gx-q">${Q[T]}</label><input id="gx-q" maxlength="160">${T!=='list'?`<label for="gx-b">${T==='post'?'Message':'Details (optional)'}</label><textarea id="gx-b" style="min-height:60px" maxlength="600"></textarea>`:''}${T==='poll'||T==='thisthat'?`<label for="gx-o">${T==='poll'?'Choices, one per line (2 to 8)':'The 2 choices, one per line'}</label><textarea id="gx-o" style="min-height:60px" placeholder="${T==='poll'?'Choice A&#10;Choice B&#10;Choice C':'Rom-com&#10;Thriller'}"></textarea>`:''}<div class="actions">${evLive?evBtn(id,'gadd','Post now','')+evBtn(id,'gadd','Save as draft',' data-draft="1"','btn ghost'):evBtn(id,'gadd','Add to event','')}</div>${evLive?'':'<p class="hint" style="margin:6px 0 0">The event is still a plan, so everything you add stays hidden until you post the event live.</p>'}</div>`;
   }
  return h}
-function ssPrevInner(f,id){return `<p class="hint" style="margin:0 0 8px">See each step the way members see it, with sample data. Nothing here is saved.</p><div class="filters">${SS_PREV.map(([k,t])=>`<button class="chip" data-a="ssprev" data-k="${k}" aria-pressed="${ssPrev===k}">${t}</button>`).join('')}</div>${ssPrev?`<div inert style="margin-top:10px;padding:12px;border:2px dashed var(--o);border-radius:14px;pointer-events:none;user-select:none">${ssPreview(f,id)}</div>`:''}`}
-let evPrevId='';
+function ssPrevInner(f,id){return `<select id="ssprev-sel" style="width:100%;margin:0 0 6px"><option value="">Pick a step to preview</option>${SS_PREV.map(([k,t])=>`<option value="${k}"${ssPrev===k?' selected':''}>${t}</option>`).join('')}</select>${ssPrev?`<div inert class="prevwrap" style="margin-top:10px;pointer-events:none;user-select:none">${ssPreview(f,id)}</div>`:''}`}
+let evPrevId='';const trvIdx={};
 function evPrevEnd(e,f){const id=e.id,t=stOf(e);
- let b=`<div class="panel" style="margin:16px 0 0;border:3px solid var(--o)"><h3 style="margin:0 0 6px">👁 Preview as a member</h3>`;
+ let b=`<div class="panel" style="margin:16px 0 0;border:2px solid var(--o)"><h3 style="margin:0 0 6px">👁 Preview as a member</h3>`;
  if(e.kind==='secretsanta')b+=ssPrevInner(f,id);
- else b+=`<p class="hint" style="margin:0 0 8px">See this event the way members see it (drafts hidden). Nothing here is saved.</p><div class="actions"><button class="btn${evPrevId===id?'':' ghost'}" data-a="evprev" data-id="${id}" aria-pressed="${evPrevId===id}">${evPrevId===id?'Hide preview':'Show preview'}</button></div>${evPrevId===id?`<div inert style="margin-top:10px;padding:12px;border:2px dashed var(--o);border-radius:14px;pointer-events:none;user-select:none">${evFeat(e,true).replace(/ id="/g,' data-pid="')}</div>`:''}`;
+ else b+=`<p class="hint" style="margin:0 0 8px">Members see this, minus drafts. Nothing is saved.</p><div class="actions"><button class="btn${evPrevId===id?'':' ghost'}" data-a="evprev" data-id="${id}" aria-pressed="${evPrevId===id}">${evPrevId===id?'Hide preview':'Show preview'}</button></div>${evPrevId===id?`<div inert class="prevwrap" style="margin-top:10px;pointer-events:none;user-select:none">${evFeat(e,true).replace(/ id="/g,' data-pid="')}</div>`:''}`;
  if(t==='draft')b+=`<div class="actions" style="margin-top:12px">${evSt(id,'live','Post live')}</div><p class="hint" style="margin:6px 0 0">Happy with it? Post live so members can see it.</p>`;
  return b+'</div>'}
 function evFeat(e,asM){let f=e.f;if(!f||!f.on)return'';if(asM)f=Object.assign({},f,{inEv:true,nudge:'',items:f.items?f.items.filter(i=>!i.draft):f.items});const m=me(),ad=isAdmin()&&!asM,id=e.id,live=stOf(e)==='live'||ad;let h='<div style="margin:12px 0 4px;padding-top:10px;border-top:2px solid var(--line)">';
@@ -2045,8 +2047,18 @@ function evFeat(e,asM){let f=e.f;if(!f||!f.on)return'';if(asM)f=Object.assign({}
   h+=`<p class="hint" style="margin:0"><b>Leaderboard</b> (${f.players} player${f.players===1?'':'s'}${m?' · you have '+f.myScore+' right':''})</p>${evBoard(f.board)}`;
   if(ad)h+=`<label for="evx-t">Categories (one per line: Category: Nominee A | Nominee B | Nominee C)</label><textarea id="evx-t" style="min-height:120px" placeholder="Best Picture: Film A | Film B | Film C&#10;Best Actor: Name A | Name B">${esc(f.src||'')}</textarea><div class="actions">${evBtn(id,'pcats','Save categories')}</div>`+closeBtn}
  if(e.kind==='trivia'){
-  h+=`<h3 style="margin:0 0 6px">🧠 Answer the questions</h3>${login}${(f.qs||[]).length?'':'<p class="hint">Questions are coming soon.</p>'}`;
-  (f.qs||[]).forEach((q,qi)=>{h+=`<div style="margin:0 0 12px"><div style="font-weight:700;margin-bottom:6px">${qi+1}. ${esc(q.q)}</div><div class="filters">${q.opts.map((o,i)=>`<button class="chip" ${m&&q.mine<0&&!f.closed?`data-a="evop" data-id="${id}" data-op="tans" data-c="${q.id}" data-i="${i}"`:'disabled'} aria-pressed="${q.mine===i}">${q.ans===i?'✅ ':q.mine===i?'❌ ':''}${esc(o)}</button>`).join('')}</div></div>`});
+  const qs=f.qs||[],N=qs.length,isA=i=>qs[i].mine!==null&&qs[i].mine!==undefined;
+  let ci=trvIdx[id];if(ci===undefined){ci=qs.findIndex((q,i)=>!isA(i));if(ci<0)ci=N}if(ci>N)ci=N;
+  h+=`<h3 style="margin:0 0 6px">🧠 Trivia</h3>${login}${N?'':'<p class="hint">Questions are coming soon.</p>'}`;
+  const nb=(i,t,c)=>`<button class="btn${c?' '+c:''}" data-a="trvnext" data-id="${id}" data-i="${i}">${t}</button>`;
+  if(N&&ci<N){const q=qs[ci],dn=isA(ci),pct=Math.round((ci+(dn?1:0))/N*100);
+   h+=`<div style="height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0 10px"><div style="width:${pct}%;height:100%;background:var(--o)"></div></div><div style="border:2px solid var(--o);border-radius:16px;padding:18px 16px;text-align:center;background:var(--os)"><div class="hint" style="margin:0 0 8px">Question ${ci+1} of ${N}</div><div style="font-weight:800;font-size:1.2rem;line-height:1.35;margin:0 0 14px">${esc(q.q)}</div>`;
+   if(dn)h+=`<div style="font-weight:800;font-size:1.05rem;margin:0 0 6px;color:${q.ok?'#1E8E4E':'#C0392B'}">${q.ok?'✅ Correct!':'❌ Not quite'}</div><p style="margin:0 0 4px">Your answer: <b>${esc(q.mine)}</b></p>${!q.ok&&q.ans?`<p style="margin:0 0 4px">Right answer: <b>${esc(q.ans)}</b></p>`:''}<div class="actions" style="justify-content:center;margin-top:12px">${nb(ci+1,ci+1>=N?'See results':'Next question')}</div>`;
+   else if(m&&!f.closed)h+=`<input id="tq-${q.id}" maxlength="100" placeholder="Type your answer" autocomplete="off" style="text-align:center"><div class="actions" style="justify-content:center;margin-top:10px"><button class="btn" data-a="evop" data-id="${id}" data-op="tans" data-c="${q.id}">Check answer</button></div><p class="hint" style="margin:8px 0 0">One try per question.</p>`;
+   else h+=`<p style="margin:0 0 4px">${q.ans?'Right answer: <b>'+esc(q.ans)+'</b>':'Log in and join to play.'}</p><div class="actions" style="justify-content:center;margin-top:12px">${nb(ci+1,ci+1>=N?'See results':'Next question')}</div>`;
+   h+='</div>'}
+  else if(N){const sc=f.myScore||0,r=sc/N;
+   h+=`<div style="border:2px solid var(--o);border-radius:16px;padding:18px 16px;text-align:center;background:var(--os)"><div class="hint" style="margin:0 0 6px">All done</div><div style="font-weight:800;font-size:2rem;margin:0 0 4px">${sc} / ${N}</div><p style="margin:0 0 10px">${r===1?'Perfect score! 🏆':r>=0.6?'Nice one! 🎉':'Good try! 🧠'}</p>${qs.map((q,i)=>isA(i)?`<div style="text-align:left;font-size:.92rem;margin:4px 0">${q.ok?'✅':'❌'} ${esc(q.q)} <b>${esc(q.mine)}</b>${!q.ok&&q.ans?' <span class="hint" style="margin:0">(right: '+esc(q.ans)+')</span>':''}</div>`:'').join('')}<div class="actions" style="justify-content:center;margin-top:12px">${nb(0,'Review questions','ghost')}</div></div>`}
   h+=`<p class="hint" style="margin:0"><b>Leaderboard</b> (${f.players} player${f.players===1?'':'s'}${m?' · you got '+f.myScore+'/'+f.total:''})</p>${evBoard(f.board)}`;
   if(ad)h+=`<label for="evx-t">Questions (one per line: Question | right answer | wrong answer | wrong answer ...)</label><textarea id="evx-t" style="min-height:120px" placeholder="Who directed Jaws? | Steven Spielberg&#10;Capital of France? | Paris | paris france">${esc(f.src||'')}</textarea><div class="actions">${evBtn(id,'tqs','Save questions')}</div>`+closeBtn}
  if(e.kind==='bestof'){
@@ -2731,7 +2743,7 @@ app.addEventListener('click',async e=>{
   if(op==='eremove'){v.u=b.dataset.u;if(!confirm('Remove this member from the event? Their answers are kept and they can join again.'))return}
   if(op==='ehow'){const w=$('evx-how');v.text=w?w.value:''}
   if(op==='ppick'||op==='pwin'){v.c=b.dataset.c;v.i=+b.dataset.i}
-  if(op==='tans'){v.q=b.dataset.c;v.i=+b.dataset.i}
+  if(op==='tans'){v.q=b.dataset.c;const ti=$('tq-'+v.q);v.t=ti?ti.value.trim():'';if(!v.t){toast('Type your answer first');return}}
   if(op==='rtick')v.i=+b.dataset.i;
   if(op==='rsave')v.items=t?t.value.split('\n'):[];
   if(op==='bsave'){v.e={};app.querySelectorAll('.evb').forEach(i=>{(v.e[i.dataset.s]=v.e[i.dataset.s]||[])[+i.dataset.n]=i.value.trim()})}
@@ -2750,6 +2762,7 @@ app.addEventListener('click',async e=>{
   if(op==='ssdel')v.a=b.dataset.x;
   if(op==='ssreset'&&!confirm('Start over? Assignments, gifts and thank-you notes are cleared. Wishlists stay.'))return;
   const y=window.scrollY;if(await api('evact',v)){if(op==='ssjoin')ssUI.wish=0;if(op==='ssgift')ssUI.gift=0;if(op==='ssthanks')ssUI.thx=0;toast(op==='ssjoin'?'Wishlist sent 🎅':op==='ssgift'?'Gift sent 🎁':op==='ssthanks'?'Thank you sent 💌':'Saved');render();window.scrollTo(0,y)}}
+ else if(a==='trvnext'){trvIdx[id]=+b.dataset.i;render();window.scrollTo(0,Math.max(0,window.scrollY))}
  else if(a==='evprev'){evPrevId=evPrevId===id?'':id;const y=window.scrollY;render();window.scrollTo(0,y)}
  else if(a==='ssprev'){ssPrev=ssPrev===b.dataset.k?'':b.dataset.k;const y=window.scrollY;render();window.scrollTo(0,y)}
  else if(a==='ssmore'){const g=$(b.dataset.g),hid=g?[...g.querySelectorAll('.ss-row')].filter(r=>r.style.display==='none'):[];if(hid[0]){hid[0].style.display='flex';const i=hid[0].querySelector('input');if(i)i.focus()}if(hid.length<=1)b.style.display='none'}
