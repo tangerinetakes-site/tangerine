@@ -542,6 +542,25 @@ html[data-size="xl"] #tg{zoom:1.25}
 .evdot{width:9px;height:9px;padding:0;border-radius:50%;border:0;background:var(--line);cursor:pointer;min-height:0}
 .evdot[aria-pressed="true"]{background:var(--o);transform:scale(1.25)}
 @keyframes evfall{0%{transform:translate3d(0,-10vh,0) rotate(0)}100%{transform:translate3d(var(--dx),112vh,0) rotate(var(--rot))}}
+.evpost{margin:8px 0}
+.evpost.evth-horror{border:0!important;background:none!important}
+.evgrid{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--o,#FF8C00);border-radius:12px;overflow:hidden}
+.evc{display:flex;align-items:center;gap:8px;padding:10px 12px;border-right:1px solid var(--o,#FF8C00);border-bottom:1px solid var(--o,#FF8C00);min-width:0}
+.evc:nth-child(3n){border-right:0}
+.evc:nth-last-child(-n+3){border-bottom:0}
+.evc.on{background:var(--os,#FFF3E6)}
+.evc.on .evt{text-decoration:line-through;opacity:.7}
+.evb{flex:none;width:18px;height:18px;border:2px solid var(--o,#FF8C00);border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:#fff;line-height:1}
+.evc.on .evb{background:var(--o,#FF8C00)}
+.evt{overflow-wrap:anywhere}
+.evrows{border:1px solid var(--line,#F0D3B0);border-radius:12px;overflow:hidden}
+.evr{display:flex;gap:10px;flex-wrap:wrap;padding:9px 12px;border-bottom:1px solid var(--line,#F0D3B0)}
+.evr:last-child{border-bottom:0}
+.evr:nth-child(odd){background:var(--os,#FFF8F0)}
+.evl{font-weight:700;flex:0 1 38%;min-width:110px;overflow-wrap:anywhere}
+.evv{flex:1 1 55%;min-width:0;overflow-wrap:anywhere}
+.evr.one .evv{flex-basis:100%}
+@media(max-width:560px){.evgrid{grid-template-columns:repeat(2,1fr)}.evc:nth-child(3n){border-right:1px solid var(--o,#FF8C00)}.evc:nth-child(2n){border-right:0}.evc:nth-last-child(-n+3){border-bottom:1px solid var(--o,#FF8C00)}.evc:nth-last-child(-n+2){border-bottom:0}}
 </style>
 </head>
 <body>
@@ -852,7 +871,10 @@ function addLink(r){if(!r)return;const sl=getSelection();const rg=sl.rangeCount?
  r.focus();sl.removeAllRanges();sl.addRange(rg);
  if(sel)document.execCommand('createLink',false,u);else document.execCommand('insertHTML',false,'<a href="'+esc(u)+'">'+esc(txt)+'</a>&#8203;');
  rteSync(r)}
-const bodyHtml=(p,full)=>p.spoiler&&!rev.has(p.id)?`<div class="body"><button class="btn ghost" data-a="reveal" data-id="${p.id}">⚠️ Contains spoilers. Tap to show</button></div>`:`<div class="body">${lkx(full?p.text:excerpt(plainLk(p.text)))}</div>`;
+const evGrid=p=>{const ev=p.event&&eventOf(p.event),kd=ev?ev.kind:'',cls='evpost'+(kd?' evth-'+kd:''),L=String(p.text||'').split(String.fromCharCode(10)).map(l=>l.trim()).filter(Boolean),ck=L.filter(l=>/^(✅|⬜) /.test(l));
+ if(ck.length&&ck.length===L.length)return `<div class="${cls}"><div class="evgrid">${ck.map(l=>{const dn=l.startsWith('✅');return `<div class="evc${dn?' on':''}"><span class="evb">${dn?'✓':''}</span><span class="evt">${esc(l.slice(2))}</span></div>`}).join('')}</div></div>`;
+ return `<div class="${cls}"><div class="evrows">${L.map(l=>{const i=l.indexOf(': ');return i>0&&i<=70&&i<l.length-2?`<div class="evr"><span class="evl">${esc(l.slice(0,i))}</span><span class="evv">${esc(l.slice(i+2))}</span></div>`:`<div class="evr one"><span class="evv">${esc(l)}</span></div>`}).join('')}</div></div>`};
+const bodyHtml=(p,full)=>p.spoiler&&!rev.has(p.id)?`<div class="body"><button class="btn ghost" data-a="reveal" data-id="${p.id}">⚠️ Contains spoilers. Tap to show</button></div>`:`<div class="body">${p.evShare?evGrid(p):lkx(full?p.text:excerpt(plainLk(p.text)))}</div>`;
 const byLine=(u,bold)=>`<button class="link" data-a="profile" data-id="${u.id}">${av(u,'sm')}<span class="${bold?'nm':'nm0'}">${esc(u.name)}</span> <span class="hd">@${esc(u.handle||'')}</span></button>${badgeHtml(u)}`;
 const fAcc=p=>!!(p.fInvite&&p.fInvite.accepted),fWork=p=>!!p.featured||fAcc(p);
 const FTAG='<span class="tag fptag">🍊 #featuredpicks</span>',FBAN='<div class="fpb">🍊 #featuredpicks</div>';
