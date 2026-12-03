@@ -2,12 +2,14 @@
    All data lives inside the event itself in event.x, so nothing new is needed in META or PIECES.
    Used by api (index.js): see the 6 small edits in api-edits.txt. */
 
+/* CHANGED: the music slots now come right after TV / movies.
+   The "most played" slot got its own key ("song1"), because two slots sharing the key "song" overwrote each other.
+   "song" stays the Top 4 slot, so answers already saved under "song" keep working. */
 const BEST_SLOTS = [
   { k: "tv", label: "Top 5 movies or shows of 2026, ranked", n: 5 },
+  { k: "song", label: "Your top 4 most played songs, albums or artists of 2026", n: 4 },
   { k: "bk", label: "Top 3 books of 2026", n: 3 },
   { k: "gm", label: "Your most played game of 2026", n: 1 },
-  { k: "song", label: "The song or album you played the most", n: 1 },
-  { k: "song", label: "Your top 4 most played songs, albums or artists of 2026", n: 4 },
   { k: "under", label: "The underrated pick everyone should check out", n: 1 },
   { k: "more", label: "One thing from 2026 you want more of in 2027", n: 1 }
 ];
@@ -87,8 +89,8 @@ const unfinished = (k, u) => {
 
 /* Secret Santa flow: join = send your wishlist (it locks the moment giving opens). When the admin opens giving (date or button) everyone is
    assigned a person and sees that person's wishlist, then sends them 1 to 3 recommendations (locked the moment gifts are delivered).
-   When the admin delivers gifts (date or button) each person receives theirs, plus a surprise gift from the team matched to their wishlist.
-   If someone's Santa sent nothing, the team surprise gift is delivered to them instead.
+   When the admin delivers gifts (date or button) each person receives theirs, plus 1 surprise gift from the team matched to their wishlist.
+   CHANGED: if someone's Santa sent nothing, they get 3 team surprise gifts instead (not just 1).
    The reveal (who was who) can only happen AFTER gifts are delivered.
    Secret Santa assignment: one circle, each person gives to the next. The order comes from a seed saved with the event,
    so everyone sees the same result without the admin matching anyone. It is saved ("frozen") the first time giving is used. */
@@ -100,16 +102,31 @@ const ssCircle = (ids, seed, t) => {
   return pairs;
 };
 const ssGifts = (s, u) => { const g = s.gifts && s.gifts[u]; return Array.isArray(g) ? g : g ? [g] : []; };
+/* NEW: how many surprise gifts each member should get.
+   3 if their Santa sent nothing, 1 if their Santa did send picks. */
+const ssNeed = (s, joined, pairs) => {
+  const o = {};
+  Object.keys(joined).forEach(u => {
+    const f = Object.keys(pairs || {}).find(g => pairs[g] === u);
+    o[u] = f && ssGifts(s, f).length ? 1 : 3;
+  });
+  return o;
+};
 /* surprise gifts from the team, matched to each member's wishlist categories. Gifts in a category the member asked for are preferred,
-   and the least-used one is picked first so they spread out. Same seed = same result, so it is stable between page loads. */
-const ssAlign = (ag, joined, seed) => {
+   and the least-used one is picked first so they spread out. Same seed = same result, so it is stable between page loads.
+   CHANGED: returns a LIST of gift ids per member (need[u] of them, all different; fewer only if there are not enough gifts in the pool). */
+const ssAlign = (ag, joined, seed, need) => {
   const out = {}; if (!ag.length) return out;
   const use = {}; ag.forEach(a => { use[a.id] = 0; });
   Object.keys(joined).sort((p, q) => hs(seed + ":m:" + p) - hs(seed + ":m:" + q) || (p < q ? -1 : 1)).forEach(u => {
-    const cats = wantsOf(joined[u]).map(w => w.c), fit = ag.filter(a => cats.includes(a.c)), pool = fit.length ? fit : ag;
-    const min = Math.min(...pool.map(a => use[a.id]));
-    const c = pool.filter(a => use[a.id] === min).sort((a, b) => hs(seed + ":" + u + ":" + a.id) - hs(seed + ":" + u + ":" + b.id) || (a.id < b.id ? -1 : 1))[0];
-    out[u] = c.id; use[c.id]++;
+    const cats = wantsOf(joined[u]).map(w => w.c), n = Math.min((need && need[u]) || 1, ag.length), got = [];
+    for (let i = 0; i < n; i++) {
+      const left = ag.filter(a => !got.includes(a.id)), fit = left.filter(a => cats.includes(a.c)), pool = fit.length ? fit : left;
+      const min = Math.min(...pool.map(a => use[a.id]));
+      const c = pool.filter(a => use[a.id] === min).sort((a, b) => hs(seed + ":" + u + ":" + a.id) - hs(seed + ":" + u + ":" + b.id) || (a.id < b.id ? -1 : 1))[0];
+      got.push(c.id); use[c.id]++;
+    }
+    out[u] = got;
   });
   return out;
 };
@@ -206,8 +223,13 @@ export function evView(k, uid, admin) {
     const nowT = Date.now(), giveOk = !!s.giveOn || (!!s.giveAt && nowT >= s.giveAt), recvOk = !!s.recvOn || (!!s.recvAt && nowT >= s.recvAt), rev = recvOk && (!!s.revealed || (!!s.revealAt && nowT >= s.revealAt));
     const frozen = !!(s.pairs && Object.keys(s.pairs).length), pairs = frozen ? s.pairs : ssCircle(Object.keys(joined), s.seed || "", 0);
     const pick = r => ({ c: r.c, t: r.t, why: r.why });
-    const ag = s.agifts || [], auto = recvOk && ag.length ? ssAlign(ag, joined, s.seed || "") : {};
-    const teamOf = u => { const gid = (s.mix && s.mix[u]) || auto[u]; return ag.find(a => a.id === gid) || null; };
+    /* CHANGED: surprise gifts. need = 3 for someone whose Santa sent nothing, 1 for everyone else. */
+    const ag = s.agifts || [], need = ssNeed(s, joined, pairs), auto = recvOk && ag.length ? ssAlign(ag, joined, s.seed || "", need) : {};
+    const teamOf = u => {
+      const m = s.mix && s.mix[u], mm = Array.isArray(m) ? m : m ? [m] : [];
+      const ids = mm.length && mm.length === Math.min(need[u] || 1, ag.length) ? mm : (auto[u] || []);
+      return ids.map(gid => ag.find(a => a.id === gid)).filter(Boolean);
+    };
     v.cats = SS_CATS;
     v.joined = Object.keys(joined).length; v.giveOk = giveOk; v.recvOk = recvOk; v.revealed = rev;
     v.giveAt = s.giveAt || 0; v.recvAt = s.recvAt || 0; v.revealAt = s.revealAt || 0;
@@ -220,8 +242,8 @@ export function evView(k, uid, admin) {
       const from = Object.keys(pairs).find(g => pairs[g] === uid), got = from ? ssGifts(s, from) : [];
       if (recvOk) {
         const team = teamOf(uid);
-        if (got.length) { v.got = { from: rev ? from : "", items: got.map(pick) }; v.bonus = team ? pick(team) : null; }
-        else if (team) { v.got = { from: "", team: true, items: [pick(team)] }; v.bonus = null; } /* Santa sent nothing: the team gift takes its place */
+        if (got.length) { v.got = { from: rev ? from : "", items: got.map(pick) }; v.bonus = team.length ? pick(team[0]) : null; } /* Santa sent picks: 1 surprise gift as a bonus */
+        else if (team.length) { v.got = { from: "", team: true, items: team.map(pick) }; v.bonus = null; } /* Santa sent nothing: 3 team gifts take its place */
         else v.bonus = null;
       }
       v.thanks = s.thanks && s.thanks[uid] ? s.thanks[uid] : "";
@@ -500,8 +522,8 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       freeze();
       if (!s.pairs[uid]) bad("You were not part of the assignment");
       const recs = (Array.isArray(d.recs) ? d.recs : []).slice(0, 3).map(r => ({ c: SS_CATS.includes(r && r.c) ? r.c : "Other", t: clip(r && r.t, 160), why: clip(r && r.why, 300) })).filter(r => r.t);
-      if (!recs.length) bad("Send at least one recommendation (up to 3)");
-      if (recs.some(r => !r.why)) bad("For each recommendation, say why you picked it and what it is about (a short premise)");
+      if (!recs.length) bad("Send at least one gift (up to 3)");
+      if (recs.some(r => !r.why)) bad("For each gift, say why you picked it and what it is about (a short premise)");
       const old = ssGifts(s, uid);
       recs.forEach(r => { const o = old.find(z => z.t === r.t); r.id = o ? o.id : id8(); });
       s.gifts[uid] = recs;
@@ -511,7 +533,7 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       member();
       if (!recvOk()) bad("Gifts are not delivered yet");
       const f = from(uid);
-      /* thanks works for a Santa's picks or, when the Santa sent nothing, for the team's surprise gift */
+      /* thanks works for a Santa's picks or, when the Santa sent nothing, for the team's surprise gifts */
       if (!((f && ssGifts(s, f).length) || (s.agifts || []).length)) bad("Your gift has not arrived yet");
       const t = clip(d.t, 400);
       if (!t) bad("Write your thank you first");
@@ -531,14 +553,14 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       if (sf[kk]) delete sf[kk]; else sf[kk] = 1;
       return;
     }
-    /* Surprise Santa: extra picks from the admin. Each member gets one as a bonus, matched to the categories on their wishlist.
-       Also the fallback when someone's Santa sends nothing. */
+    /* Surprise Santa: extra picks from the admin. Each member gets 1 as a bonus, matched to the categories on their wishlist.
+       CHANGED: someone whose Santa sent nothing gets 3 of them instead. */
     if (op === "ssadd") {
       if (!admin) bad("Admins only");
       s.agifts = s.agifts || [];
       if (s.agifts.length >= 30) bad("Up to 30 surprise gifts");
       const c = SS_CATS.includes(d.c) ? d.c : "Other", t = clip(d.t, 160), why = clip(d.why, 300);
-      if (!t) bad("Write the recommendation first");
+      if (!t) bad("Write the gift first");
       s.agifts.push({ id: id8(), c, t, why });
       return;
     }
@@ -553,7 +575,7 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       const g = s.agifts || [], ids = Object.keys(s.joined);
       if (!g.length) bad("Add at least one surprise gift first");
       if (!ids.length) bad("Nobody has joined yet");
-      s.mix = ssAlign(g, s.joined, id8());
+      s.mix = ssAlign(g, s.joined, id8(), ssNeed(s, s.joined, s.pairs || {}));
       return;
     }
     /* schedule: when giving opens, when picks open, when members see who their Secret Santa was. Empty = not scheduled. */
