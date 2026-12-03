@@ -585,7 +585,7 @@ const evLeft=t=>{const d=t-Date.now();if(d<=0)return 'now';const m=Math.floor(d/
 const evPinAt=e=>{const p=e.f&&e.f.pin;if(p&&p.at)return p.at;const f=e.f;return f&&e.kind==='secretsanta'?[!f.giveOk&&f.giveAt,!f.recvOk&&f.recvAt,!f.revealed&&f.revealAt].find(Boolean)||0:0};
 const evPinBox=()=>{const L=(db.events||[]).filter(e=>stOf(e)==='live');if(!L.length)return'';const cards=L.map(e=>{const f=e.f||{},at=evPinAt(e),lab=(f.pin&&f.pin.label)||(e.kind==='secretsanta'?'Next step':''),m=me();
  const btn=e.kind==='wrapped'?(m?`<button class="btn" data-a="wrapped" data-id="${db.me}">See my Wrapped 🎁</button>`:`<button class="btn" data-a="join">Log in to see your Wrapped</button>`):(m?`<button class="btn" data-a="event" data-id="${e.id}">${f.inEv?'Open':({predictions:'Make predictions',trivia:'Play trivia',bestof:'Fill in my best of',resolutions:'My resolutions',secretsanta:'Join Secret Santa'})[e.kind]||'Join'}</button>`:`<button class="btn" data-a="join">Sign up or log in to join</button><button class="btn ghost" data-a="event" data-id="${e.id}">See details</button>`);
- return `<section class="panel" style="background:var(--os);margin:0 0 10px">📌 <b>${evEmoji(e.kind)} ${esc(e.title)}</b>${at?`<div>${lab?esc(lab)+' ':''}<b>${evLeft(at)}</b></div>`:''}${m&&f.nudge?'<p class="hint" style="margin:4px 0 0"><b>🔔 '+esc(nudgeTxt(f.nudge))+'</b></p>':''}${e.kind==='secretsanta'&&m&&f.inEv&&!f.me&&!f.giveOk?'<p class="hint" style="margin:4px 0 0"><b>⏰ Send your wishlist so you’re not left out.</b></p>':''}<div class="actions">${btn}</div></section>`});
+ return `<section class="panel evth evth-${e.kind}" style="margin:0 0 10px"><h2>${evEmoji(e.kind)} ${esc(e.title)}</h2>${at?`<p style="margin:0 0 8px"><span style="display:inline-block;border:1px solid color-mix(in srgb,var(--o) 35%,transparent);background:color-mix(in srgb,var(--o) 10%,transparent);border-radius:999px;padding:3px 11px;font-size:.85rem">⏳ ${lab?esc(lab)+' ':''}${evLeft(at)}</span></p>`:''}${e.desc?`<p style="margin:0 0 6px;white-space:pre-wrap">${esc(e.desc)}</p>`:''}${m&&f.nudge?'<p class="hint" style="margin:0 0 6px"><b>🔔 '+esc(nudgeTxt(f.nudge))+'</b></p>':''}${e.kind==='secretsanta'&&m&&f.inEv&&!f.me&&!f.giveOk?'<p class="hint" style="margin:0 0 6px"><b>⏰ Send your wishlist so you’re not left out.</b></p>':''}<div class="actions">${btn}</div></section>`});
  if(cards.length<2)return cards.join('');
  return `<div style="margin:0 0 10px"><div class="evcar" id="evcar" role="region" aria-label="Live events">${cards.join('')}</div><div class="evdots">${cards.map((_,i)=>`<button type="button" class="evdot" data-evdot="${i}" aria-label="Event ${i+1}" aria-pressed="${i===0}"></button>`).join('')}</div></div>`};
 const evRecap=(e,f)=>{const n=id=>user(id).name,L=['# '+e.title+': recap','',(f.part?f.part.joined+' joined, '+f.part.done+' took part.':'')];
@@ -619,16 +619,24 @@ document.addEventListener('scroll',e=>{const c=e.target;if(!c||c.id!=='evcar')re
 document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest('[data-evdot]');if(!d)return;const c=document.getElementById('evcar');if(!c)return;evCarPause=Date.now()+9000;evCarI=+d.dataset.evdot;c.scrollTo({left:evCarI*c.clientWidth,behavior:'smooth'})});
 /* Falling effect on event pages: snow for Secret Santa and winter, leaves for fall, and so on. Off if the device asks for less motion. */
 const EV_FX={secretsanta:['❄️','❅','❆'],cozy:['❄️','❅','❆'],fall:['🍂','🍁','🍃'],spring:['🌸','🌷','🌼'],summer:['☀️','🌻','🍦'],horror:['🎃','🦇','👻'],valentines:['💕','💗','💘'],pride:['🌈','🏳️‍🌈','💛'],womens:['🩷','🌸','✨'],predictions:['🏆','⭐','✨'],trivia:['🧠','❓','💡'],bestof:['🏅','⭐','✨'],resolutions:['🎯','✨','💪'],wrapped:['🎁','✨','🍊'],custom:['🍊','✨']};
-function evFx(){const e=view.n==='event'?eventOf(view.id):null,k=e&&EV_FX[e.kind]?e.kind:'',old=document.getElementById('evfx');
- if(!k||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)){if(old)old.remove();return}
- if(old&&old.dataset.k===k)return;if(old)old.remove();
- const E=EV_FX[k],snow=k==='secretsanta'||k==='cozy',w=document.createElement('div');w.id='evfx';w.dataset.k=k;w.setAttribute('aria-hidden','true');
- w.style.cssText='position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:40';
- for(let i=0;i<(snow?30:22);i++){const p=document.createElement('span'),d=snow?14+Math.random()*10:10+Math.random()*8;
+/* Burst mode: falls for a few seconds when an event is opened, and again (shorter) after a member sends or taps something. Never constant. */
+const EV_FX_OPEN=5,EV_FX_TAP=3;let evFxSeen='';
+function evFxBurst(kind,secs){if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const E=EV_FX[kind]||EV_FX.custom,snow=kind==='secretsanta'||kind==='cozy',old=document.getElementById('evfx');if(old)old.remove();
+ const w=document.createElement('div');w.id='evfx';w.setAttribute('aria-hidden','true');w.style.cssText='position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:40';
+ const n=Math.round((snow?26:20)*Math.min(1,secs/EV_FX_OPEN+.35)),spread=Math.max(.5,secs*.3);let end=0;
+ for(let i=0;i<n;i++){const p=document.createElement('span'),d=secs*.7+Math.random()*secs*.5,dl=Math.random()*spread;end=Math.max(end,d+dl);
   p.textContent=E[i%E.length];
-  p.style.cssText='position:absolute;top:0;left:'+Math.random()*100+'%;font-size:'+(snow?10+Math.random()*16:16+Math.random()*14)+'px;opacity:'+(.45+Math.random()*.4)+';--dx:'+((Math.random()-.5)*(snow?90:160))+'px;--rot:'+((Math.random()-.5)*(snow?180:540))+'deg;animation:evfall '+d+'s linear '+(-Math.random()*d)+'s infinite;will-change:transform';
+  p.style.cssText='position:absolute;top:0;left:'+Math.random()*100+'%;font-size:'+(snow?12+Math.random()*16:16+Math.random()*14)+'px;opacity:'+(.55+Math.random()*.4)+';--dx:'+((Math.random()-.5)*(snow?90:160))+'px;--rot:'+((Math.random()-.5)*(snow?180:540))+'deg;animation:evfall '+d.toFixed(2)+'s linear '+dl.toFixed(2)+'s 1 both;will-change:transform';
   w.appendChild(p)}
- document.body.appendChild(w)}
+ document.body.appendChild(w);setTimeout(()=>{if(w.parentNode)w.remove()},(end+.3)*1000)}
+/* called after every render: bursts once each time an event page is opened, removes the effect when you leave */
+function evFx(){const e=view.n==='event'?eventOf(view.id):null,k=e?e.kind:(view.n==='wrapped'?'wrapped':''),key=k?(e?e.id:'wrapped'):'';
+ if(!key){evFxSeen='';const o=document.getElementById('evfx');if(o)o.remove();return}
+ if(evFxSeen===key)return;evFxSeen=key;evFxBurst(k,EV_FX_OPEN)}
+/* after a member sends or taps something inside an event */
+const EV_TAP_OPS=['ejoin','share','evpost','ppick','tans','bsave','rsave','rshare','rtick','gans','gladd','ssjoin','ssgift','ssthanks','sshare'];
+function evFxTap(op,id){if(!EV_TAP_OPS.includes(op))return;const e=eventOf(id);evFxBurst(e?e.kind:'custom',EV_FX_TAP)}
 function confetti(){if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;const E=['🎉','🍊','✨','🎊','⭐'],w=document.createElement('div');w.setAttribute('aria-hidden','true');w.style.cssText='position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9999';for(let i=0;i<36;i++){const p=document.createElement('span');p.textContent=E[i%E.length];p.style.cssText='position:absolute;top:-30px;left:'+Math.random()*100+'%;font-size:'+(16+Math.random()*16)+'px;animation:cf '+(1.8+Math.random()*1.6)+'s ease-in '+Math.random()*.5+'s forwards';w.appendChild(p)}document.body.appendChild(w);setTimeout(()=>w.remove(),4200)}
 function evChip(e){const f=e.f||{},now=Date.now();let t='';
  if(e.kind==='secretsanta'){const c=[[f.giveAt,'Giving opens',f.giveOk],[f.recvAt,'Gifts arrive',f.recvOk],[f.revealAt,'Reveal',f.revealed]].find(z=>z[0]&&z[0]>now&&!z[2]);if(c)t=c[1]+' '+inTxt(c[0]-now)}
@@ -2847,7 +2855,7 @@ app.addEventListener('click',async e=>{
   if(op==='ssadd'){v.c=$('ss-ac').value;v.t=$('ss-at').value;v.why=$('ss-aw').value}
   if(op==='ssdel')v.a=b.dataset.x;
   if(op==='ssreset'&&!confirm('Start over? Assignments, gifts and thank-you notes are cleared. Wishlists stay.'))return;
-  const y=window.scrollY;if(await api('evact',v)){if(op==='ssjoin')ssUI.wish=0;if(op==='ssgift')ssUI.gift=0;if(op==='ssthanks')ssUI.thx=0;const mg=evMsg(op,id);if(mg)toast(mg);if(['ssjoin','ssgift','bsave','rsave','evpost'].includes(op))confetti();render();window.scrollTo(0,y)}}
+  const y=window.scrollY;if(await api('evact',v)){if(op==='ssjoin')ssUI.wish=0;if(op==='ssgift')ssUI.gift=0;if(op==='ssthanks')ssUI.thx=0;const mg=evMsg(op,id);if(mg)toast(mg);if(['ssjoin','ssgift','bsave','rsave','evpost'].includes(op))confetti();render();evFxTap(op,id);window.scrollTo(0,y)}}
  else if(a==='setseason'){if(await api('setseason',{off:b.dataset.off==='1'})){toast(b.dataset.off==='1'?'Seasonal logo is off':'Seasonal logo is on 🎅');render()}}
  else if(a==='trvnext'){trvIdx[id]=+b.dataset.i;{const e0=eventOf(id),f0=(e0&&e0.f)||{};if(f0.total&&+b.dataset.i>=f0.total&&(f0.myScore||0)/f0.total>=0.6)confetti()}render();window.scrollTo(0,Math.max(0,window.scrollY))}
  else if(a==='evprev'){evPrevId=evPrevId===id?'':id;const y=window.scrollY;render();window.scrollTo(0,y)}
