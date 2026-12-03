@@ -561,6 +561,7 @@ html[data-size="xl"] #tg{zoom:1.25}
 .evv{flex:1 1 55%;min-width:0;overflow-wrap:anywhere}
 .evr.one .evv{flex-basis:100%}
 @media(max-width:560px){.evgrid{grid-template-columns:repeat(2,1fr)}.evc:nth-child(3n){border-right:1px solid var(--o,#FF8C00)}.evc:nth-child(2n){border-right:0}.evc:nth-last-child(-n+3){border-bottom:1px solid var(--o,#FF8C00)}.evc:nth-last-child(-n+2){border-bottom:0}}
+#tg .pw-eye{display:block;margin:4px 0 8px auto;padding:4px 10px;border:0;background:none;color:var(--o);font-weight:700;font-size:.9rem;text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
@@ -3091,6 +3092,20 @@ let tick=0;setInterval(()=>{if(document.hidden||!me())return;if(view.n!=='chat'&
  else if(view.n==='club'){const id=view.id;api('club',{id}).then(r=>{if(r&&view.n==='club'&&$('cm-list')){const l=$('cm-list'),atEnd=l.scrollHeight-l.scrollTop-l.clientHeight<60;l.innerHTML=clubList();if(atEnd)l.scrollTop=l.scrollHeight}})}
  else api('state').then(r=>{if(!r)return;if(view.n==='inbox')render();else refreshBar()})},10000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view.n==='feed')api('state').then(r=>r&&render())});
+})();
+</script>
+<script>
+/* Show / Hide button under every password box (also the ones the app draws later) */
+(function(){
+ function add(i){
+  if(i.dataset.eye)return;i.dataset.eye='1';
+  var b=document.createElement('button');b.type='button';b.className='pw-eye';b.textContent='Show password';b.setAttribute('aria-pressed','false');
+  b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();var show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'Hide password':'Show password';b.setAttribute('aria-pressed',show?'true':'false')});
+  i.insertAdjacentElement('afterend',b);
+ }
+ function scan(){document.querySelectorAll('input[type="password"]').forEach(add)}
+ new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});
+ scan();
 })();
 </script>
 </body>
