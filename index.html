@@ -345,8 +345,10 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .tt-promo{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:var(--os);border-color:var(--o)}
 #tg .tt-pn{font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-weight:900;font-size:1.6rem;line-height:1.05}
 #tg .tt-card{display:grid;gap:12px;padding-bottom:24px;margin-bottom:24px;border-bottom:2px solid var(--line)}
-#tg .tt-img{display:block;width:100%;aspect-ratio:12/5;object-fit:cover;border-radius:14px;background:var(--os)}
+#tg .tt-img{display:block;width:100%;aspect-ratio:12/5;object-fit:cover;object-position:left center;border-radius:14px;background:var(--os)}
 #tg .tt-img.tt-f{aspect-ratio:16/9}
+#tg .tt-card.tt-fc:has(.tt-imgb){grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:720px){#tg .tt-card.tt-fc:has(.tt-imgb){grid-template-columns:minmax(0,1fr);gap:12px}}
 #tg .tt-imgb{display:block;width:100%;padding:0;margin:0;border:0;background:none;cursor:pointer;border-radius:14px;box-shadow:none}
 #tg .tt-card h3,#tg .tt-h{font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-weight:900;line-height:1.08;letter-spacing:-.01em;margin:4px 0 8px}
 #tg .tt-card h3{font-size:clamp(1.4rem,4.5vw,1.9rem)}
@@ -1278,11 +1280,11 @@ const featTools=f=>{const m=me();if(!m)return'';const adm=isEd(),own=f.by===m.id
  if(adm||(own&&f.status!=='published'))h+=`<button class="btn ghost" data-a="featedit" data-id="${f.id}">Edit</button><button class="btn danger" data-a="featdel" data-id="${f.id}">Delete</button>`;
  return h};
 const fnImg=(it,a)=>it.img?`<button class="tt-imgb" data-a="${a}" data-id="${it.id}" aria-label="Read ${esc(it.title)}"><img class="tt-img tt-f" src="/api?img=${it.img}" alt="" loading="lazy"></button>`:'';
-const fCard=(f,showStatus)=>`<article class="tt-card">${fnImg(f,'feat')}<div><span class="hint">${[f.tag,f.type&&f.media?f.type+' - '+f.media:''].filter(Boolean).map(esc).join(' · ')}${f.tag||(f.type&&f.media)?' · ':''}${ago(f.publishedAt||f.ts)}</span><h3><button data-a="feat" data-id="${f.id}">${esc(f.title)}</button></h3>
+const fCard=(f,showStatus)=>`<article class="tt-card tt-fc">${fnImg(f,'feat')}<div><span class="hint">${[f.tag,f.type&&f.media?f.type+' - '+f.media:''].filter(Boolean).map(esc).join(' · ')}${f.tag||(f.type&&f.media)?' · ':''}${ago(f.publishedAt||f.ts)}</span><h3><button data-a="feat" data-id="${f.id}">${esc(f.title)}</button></h3>
  <div class="meta">${userLink(user(f.by))}${showStatus?`<span class="tag">${FSTAT[f.status]||''}</span>`:''}${f.via==='email'?'<span class="tag">via email</span>':''}</div>
  <p class="tt-ex">${esc(f.dek||excerpt(f.text))}</p>${showStatus&&f.status==='rejected'&&f.note?`<p class="hint">Editor's note: ${esc(f.note)}</p>`:''}
  <div class="actions"><button class="btn ghost" data-a="feat" data-id="${f.id}">Read</button>${featTools(f)}</div></div></article>`;
-const fpPost=p=>`<article class="tt-card">${fnImg(p,'open')}<div><span class="hint">${esc(p.ftag||p.type)}${p.media?' - '+esc(p.media):''} · ${ago(p.featuredAt||p.ts)}</span><h3><button data-a="open" data-id="${p.id}">${esc(p.title)}</button></h3>
+const fpPost=p=>`<article class="tt-card tt-fc">${fnImg(p,'open')}<div><span class="hint">${esc(p.ftag||p.type)}${p.media?' - '+esc(p.media):''} · ${ago(p.featuredAt||p.ts)}</span><h3><button data-a="open" data-id="${p.id}">${esc(p.title)}</button></h3>
  <div class="meta">${userLink(user(p.by))}<span class="rate" aria-label="${p.rating} out of 5">${stars(p.rating)}</span></div>
  <p class="tt-ex">${p.spoiler?'⚠️ Contains spoilers':esc(excerpt(p.text))}</p><div class="actions"><button class="btn ghost" data-a="open" data-id="${p.id}">Read post</button></div></div></article>`;
 let fpEdit=false;
