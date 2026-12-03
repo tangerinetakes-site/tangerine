@@ -302,7 +302,7 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .tt-sd{padding-bottom:16px;border-bottom:2px solid var(--line)}
 #tg .tt-sd.has{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;align-items:start}
 #tg .tt-sd .tt-imgb{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}
-#tg .tt-sd .tt-img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:10px}
+#tg .tt-sd .tt-img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;object-position:8% center;border-radius:10px}
 #tg .tt-sd:last-child{border:0;padding-bottom:0}
 #tg .tt-sd h4{font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-weight:900;font-size:1.15rem;line-height:1.1;margin:4px 0}
 #tg .tt-lead h3 button,#tg .tt-sd h4 button{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--ink);text-align:left;cursor:pointer;box-shadow:none}
@@ -313,7 +313,7 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .tt-kind:last-child{margin-bottom:0;padding-bottom:0;border-bottom:0}
 #tg .tt-kind h3.tt-kh{font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-weight:900;font-size:1.3rem;margin:0 0 12px;color:var(--ink)}
 #tg .tt-kr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-#tg .tt-kc .tt-img,#tg .tt-kc .tt-kph{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px}
+#tg .tt-kc .tt-img,#tg .tt-kc .tt-kph{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;object-position:8% center;border-radius:10px}
 #tg .tt-kc .tt-kph{background:linear-gradient(135deg,#FF8A00,#C2500A)}
 #tg .tt-kc .tt-imgb{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}
 #tg .tt-kc h4{font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-weight:900;font-size:1.02rem;line-height:1.15;margin:8px 0 4px}
@@ -347,8 +347,8 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .tt-card{display:grid;gap:12px;padding-bottom:24px;margin-bottom:24px;border-bottom:2px solid var(--line)}
 #tg .tt-img{display:block;width:100%;aspect-ratio:12/5;object-fit:cover;object-position:left center;border-radius:14px;background:var(--os)}
 #tg .tt-img.tt-f{aspect-ratio:16/9}
-#tg .tt-card.tt-fc:has(.tt-imgb){grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}
-@media(max-width:720px){#tg .tt-card.tt-fc:has(.tt-imgb){grid-template-columns:minmax(0,1fr);gap:12px}}
+#tg .tt-card.tt-fc:has(.tt-imgb){grid-template-columns:380px minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:860px){#tg .tt-card.tt-fc:has(.tt-imgb){grid-template-columns:minmax(0,1fr);gap:12px}}
 #tg .tt-imgb{display:block;width:100%;padding:0;margin:0;border:0;background:none;cursor:pointer;border-radius:14px;box-shadow:none}
 #tg .tt-card h3,#tg .tt-h{font-family:"Fraunces","Bricolage Grotesque",Georgia,serif;font-weight:900;line-height:1.08;letter-spacing:-.01em;margin:4px 0 8px}
 #tg .tt-card h3{font-size:clamp(1.4rem,4.5vw,1.9rem)}
@@ -446,7 +446,7 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .tt-feat{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:0 22px}
 #tg .tt-featsec{margin-bottom:12px}
 @media(prefers-reduced-motion:reduce){#tg .tt-dots button{transition:none}}
-#tg .tt-row{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start;padding-bottom:20px;margin-bottom:20px;border-bottom:2px solid var(--line)}
+#tg .tt-row{display:grid;grid-template-columns:380px minmax(0,1fr);gap:22px;align-items:start;padding-bottom:20px;margin-bottom:20px;border-bottom:2px solid var(--line)}
 #tg .tt-row.tt-noimg{grid-template-columns:minmax(0,1fr)}
 #tg .tt-row .tt-img,#tg .tt-row .tt-ph{border-radius:10px}
 #tg .tt-row .tt-ph-o{font-size:1.8rem}
@@ -455,7 +455,7 @@ html[data-size="xl"] #tg{zoom:1.25}
 #tg .tt-row h3 button:hover{text-decoration:underline;text-decoration-color:var(--o);text-decoration-thickness:3px;text-underline-offset:4px}
 #tg .tt-row .tt-cred{margin:0 0 6px}
 #tg .tt-row .tt-ex{font-size:.98rem;line-height:1.5}
-@media(max-width:720px){#tg .tt-row{grid-template-columns:minmax(0,1fr);gap:12px}#tg .tt-row .tt-ex{font-size:.95rem}}
+@media(max-width:860px){#tg .tt-row{grid-template-columns:minmax(0,1fr);gap:12px}#tg .tt-row .tt-ex{font-size:.95rem}}
 /* Flipbook (Times) */
 #tg .fb{margin:18px 0 22px}
 #tg .fb-stage{position:relative;display:flex;align-items:center;justify-content:center;perspective:2400px;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;overflow:hidden;border-radius:14px;background:var(--os)}
