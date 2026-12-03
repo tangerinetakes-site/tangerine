@@ -272,7 +272,6 @@ export function evView(k, uid, admin) {
         if (x.closed || admin) { o.ans = q.acc[0] || ""; o.right = vals.filter(([, t]) => isRight(q, t)).length; }
         o.ok = x.closed && mine ? isRight(q, mine) : null;
       }
-      /* NEW: link card */
       /* NEW: Hall of Fame bracket. 8 entries, 3 rounds. Members vote in the open round, the admin locks it and the winners move on.
          A tie goes to the higher seed (the one listed first). Only finished rounds show winners. */
       if (g.type === "bracket") {
@@ -926,19 +925,17 @@ function evPost({ db, k, d, uid, admin, bad, id8, clip }) {
 /* the one function the api calls for the "evact" action */
 export function evCase({ db, d, uid, admin, bad, id8, clip, blockedSet }) {
   evCleanup(db);
-  /* delete one saved resolutions card from my own profile (works even if the event is gone) */
   if (String(d.op || "") === "rcdel") { if (!uid) bad("Log in first"); resWipe(db, d.id, uid); return; }
   const k = db.events.find(z => z.id === d.id) || bad("Event not found");
   if (!k.x) k.x = {};
   if (String(d.op || "") === "evpost") { evPost({ db, k, d, uid, admin, bad, id8, clip }); return; }
-  /* reset my resolutions list: removes my list, card and shared post */
   if (String(d.op || "") === "rreset" && k.kind === "resolutions") { if (!uid) bad("Log in first"); resWipe(db, k.id, uid); return; }
   evAct({ k, op: String(d.op || ""), d, uid, admin, bad, id8, clip, blocked: (a, b) => blockedSet(db, a).has(b) });
   if (k.kind === "resolutions" && uid && (d.op === "rsave" || d.op === "rtick")) resCard(db, k, uid, clip);
 }
 
 /* NEW3: resolutions card saved on the member's own profile (u.resCards). It is made only when they save or tick while the event is open
-   and joined, so it stays on their profile and Diary even if the event is later set to draft or archived.
+   and joined, so it stays on their profile and Diary for a year even if the event is later set to draft, archived or deleted.
    Needs the one-line edit in pub() in index.js so profiles send it (see the notes). */
 function resCard(db, k, uid, clip) {
   const u = db.users.find(z => z.id === uid), l = ((k.x || {}).rs || {})[uid];
