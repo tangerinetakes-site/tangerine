@@ -19,6 +19,11 @@
 .evth-horror{--o:#7B3FC4;--od:#5B2A99;--os:#F1EAFA;--line:#CDB5EC;--btn:#fff}:root[data-theme="dark"] .evth-horror{--o:#9B5DE5;--od:#C7A3F5;--os:#2A1B3D;--line:#4B2F78}@media(prefers-color-scheme:dark){:root:not([data-theme]) .evth-horror{--o:#9B5DE5;--od:#C7A3F5;--os:#2A1B3D;--line:#4B2F78}}
 .evth-horror::before{content:"";display:block;height:6px;border-radius:6px;margin-bottom:10px;background:linear-gradient(90deg,#7B3FC4,#6BBF3A)}
 .evth-horror .btn{background:linear-gradient(90deg,#7B3FC4,#4E9A2A)}
+/* Horror: purple to green gradient on every card border and divider line */
+#tg .evth-horror .panel,#tg .panel.evth-horror{border:2px solid transparent!important;background:linear-gradient(var(--bg),var(--bg)) padding-box,linear-gradient(135deg,#7B3FC4,#6BBF3A) border-box!important}
+#tg .evth-horror .panel .panel,#tg .evth-horror .panel[style*="background:var(--os)"],#tg .evth-horror div[style*="background:var(--os)"]{border:2px solid transparent!important;background:linear-gradient(135deg,rgba(123,63,196,.14),rgba(107,191,58,.14)) padding-box,linear-gradient(var(--bg),var(--bg)) padding-box,linear-gradient(135deg,#7B3FC4,#6BBF3A) border-box!important}
+#tg .evth-horror [style*="border-top"][style*="var(--line)"],#tg .evth-horror hr{border-image:linear-gradient(90deg,#7B3FC4,#6BBF3A) 1!important;border-radius:0}
+#tg .evth-horror .prevwrap .panel{background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important}
 .evth-valentines{--o:#E8588A;--od:#B8326A;--os:#FCEBF1;--line:#F6C0D3;--btn:#fff}:root[data-theme="dark"] .evth-valentines{--o:#E8588A;--od:#F19BB9;--os:#4A2328;--line:#83364B}@media(prefers-color-scheme:dark){:root:not([data-theme]) .evth-valentines{--o:#E8588A;--od:#F19BB9;--os:#4A2328;--line:#83364B}}
 .evth-womens{--o:#B83280;--od:#86205E;--os:#F6E6F0;--line:#E4B1CF;--btn:#fff}:root[data-theme="dark"] .evth-womens{--o:#B83280;--od:#D484B3;--os:#401B26;--line:#6B2346}@media(prefers-color-scheme:dark){:root:not([data-theme]) .evth-womens{--o:#B83280;--od:#D484B3;--os:#401B26;--line:#6B2346}}
 .evth-pride{--o:#7C4DFF;--od:#5B2FD6;--os:#EFEAFF;--line:#CDBBFF;--btn:#fff}:root[data-theme="dark"] .evth-pride{--o:#7C4DFF;--od:#B094FF;--os:#332141;--line:#4D3086}@media(prefers-color-scheme:dark){:root:not([data-theme]) .evth-pride{--o:#7C4DFF;--od:#B094FF;--os:#332141;--line:#4D3086}}
