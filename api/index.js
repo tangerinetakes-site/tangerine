@@ -1,6 +1,7 @@
 import { Redis } from "@upstash/redis";
 import { gzipSync, gunzipSync } from "node:zlib";
-import nodemailer from "nodemailer"; import { evView, evCase, evPurge, evCleanup, resShown, resAgeOk } from "./evx.js";
+import nodemailer from "nodemailer";
+import { evView, evCase, evPurge, evCleanup, resShown, resAgeOk } from "./evx.js";
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 
 const redis = Redis.fromEnv({ automaticDeserialization: false });
@@ -52,7 +53,7 @@ async function load() {
   if (!Array.isArray(db.guesses)) db.guesses = [];
   if (!Array.isArray(db.challenges)) db.challenges = [];
   if (!Array.isArray(db.meets)) db.meets = [];
-  db.askOpen = !!db.askOpen;             db.seasonOff = !!db.seasonOff;
+  db.askOpen = !!db.askOpen; db.seasonOff = !!db.seasonOff;
   if (typeof db.idqr !== "string") db.idqr = "";
   /* CHANGED: "team" added so the lead admin can turn The Team section on and off */
   /* CHANGED: "swaps" added so the lead admin can turn Swaps on and off from Home */
@@ -107,7 +108,10 @@ const syncPick = db => {
   const l = db.picks.filter(isLive).sort((a, b) => b.ts - a.ts)[0];
   db.pick = l ? { type: l.type, media: l.media, note: l.note || "" } : null;
 };
-const REASONS = ["Spoiler", "Copying", "Not kind", "Crime"];
+/* CHANGED: warning reasons renamed ("Not kind" is now "Unkind behavior", "Crime" is now "Illegal content").
+   REASON_OLD keeps older screens that still send the old names working. */
+const REASONS = ["Spoiler", "Copying", "Unkind behavior", "Illegal content"];
+const REASON_OLD = { "Not kind": "Unkind behavior", "Crime": "Illegal content" };
 /* Report reasons shown to members. "Others" needs a short written detail. REASONS above is still used by the admin warning. */
 const REPORT_REASONS = ["Spoiler", "Plagiarism", "Bullying or harassment", "Others"];
 const ADMINS = (process.env.ADMIN_HANDLE || "").split(/[,\s]+/).map(x => x.trim().toLowerCase().replace(/^@/, "")).filter(Boolean);
@@ -299,7 +303,8 @@ function out(db, uid, extra) {
   const canTimes = !!(me && (admin || tRolesOf(db, me.id).includes("publisher")));
   /* NEW: team-only Times pieces and flipbooks are only sent to team members (admins, reviewers, Editorial, Times staff, badge holders) */
   const teamView = !!(me && (admin || isTeam(db, me.id)));
-  const resEv = new Set(db.events.filter(e => e.kind === "resolutions").map(e => e.id));   const posts = db.posts.filter(p => !bs.has(p.by) && (!p.draft || p.by === uid) && !(p.evShare && resEv.has(p.event) && !resAgeOk(p.ts))).sort((a, b) => b.ts - a.ts).map(p => ({
+  const resEv = new Set(db.events.filter(e => e.kind === "resolutions").map(e => e.id));
+  const posts = db.posts.filter(p => !bs.has(p.by) && (!p.draft || p.by === uid) && !(p.evShare && resEv.has(p.event) && !resAgeOk(p.ts))).sort((a, b) => b.ts - a.ts).map(p => ({
     ...p,
     likedBy: p.likedBy.filter(x => !bs.has(x)),
     comments: p.comments.map(c => bs.has(c.by) ? { hidden: true, replies: [] }
@@ -333,7 +338,7 @@ function out(db, uid, extra) {
         return db.asks.filter(q => q.a || rv || (h && q.h === h)).slice().sort((x, y) => y.ts - x.ts)
           .map(q => ({ id: q.id, q: q.q, a: q.a || "", ts: q.ts, at: q.at || 0, ab: q.ab || "", mine: !!h && q.h === h }));
       })(),
-      askOpen: !!db.askOpen,             seasonOff: !!db.seasonOff,
+      askOpen: !!db.askOpen, seasonOff: !!db.seasonOff,
       swaps: db.swaps.filter(s => !bs.has(s.by)).slice().sort((x, y) => y.ts - x.ts).map(s => ({
         ...s,
         recs: (s.recs || []).filter(r => !bs.has(r.by)).map(r => ({ ...r, likedBy: (r.likedBy || []).filter(x => !bs.has(x)) }))
@@ -1394,7 +1399,7 @@ async function run(req, res) {
         if (p.by !== m.id) bad("Only the author can answer this");
         if (!p.fInvite) bad("There is no invite for this post");
         const inv = p.fInvite, ed = U(db, inv.by), yes = !!d.ok;
-        if (yes) { inv.accepted = true; note(db, inv.by, "featyes", m.id, p.id); }  /* not featured yet: the editor sends notes / edits first, then adds it */
+        if (yes) { inv.accepted = true; note(db, inv.by, "featyes", m.id, p.id); } /* not featured yet: the editor sends notes / edits first, then adds it */
         else { note(db, inv.by, "featno", m.id, p.id); delete p.fInvite; }
         if (ed && ed.email) {
           const subj = yes ? "Feature Picks invite accepted" : "Feature Picks invite declined";
@@ -1473,7 +1478,7 @@ async function run(req, res) {
         db.asks = db.asks.filter(k => k !== x);
         break;
       }
-          case "setseason": {
+      case "setseason": {
         if (!isOwner()) bad("Lead admin only");
         db.seasonOff = !!d.off;
         break;
@@ -1883,7 +1888,7 @@ async function run(req, res) {
         db.events.push({ id: id8(), title, desc, kind, by: uid, ts: Date.now(), status: d.draft ? "draft" : "live" });
         break;
       }
-            case "delevent": {
+      case "delevent": {
         if (!isAdmin()) bad("Admins only");
         db.events = db.events.filter(x => x.id !== d.id);
         db.posts.forEach(p => { if (p.event === d.id) delete p.event; });
@@ -2038,7 +2043,9 @@ async function run(req, res) {
         const m = me(), t = U(db, d.id);
         if (!t || t.id === m.id) bad("Cannot warn that account");
         if (isAdminU(db, t)) bad("You cannot warn an admin");
-        const reason = REASONS.includes(d.reason) ? d.reason : bad("Pick a reason");
+        /* CHANGED: "Not kind" is now "Unkind behavior" and "Crime" is now "Illegal content". Old names from older screens still work. */
+        const want = REASON_OLD[d.reason] || d.reason;
+        const reason = REASONS.includes(want) ? want : bad("Pick a reason");
         t.warned = Date.now(); t.warnReason = reason;
         t.notes.unshift({ id: id8(), kind: "warn", from: m.id, text: reason, ts: Date.now(), read: false });
         if (t.notes.length > 100) t.notes.length = 100;
