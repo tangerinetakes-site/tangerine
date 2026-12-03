@@ -924,16 +924,21 @@ function evPost({ db, k, d, uid, admin, bad, id8, clip }) {
 }
 
 /* the one function the api calls for the "evact" action */
-export function evCase({ db, d, uid, admin, bad, id8, clip, blockedSet }) {   evCleanup(db);
-  if (String(d.op || "") === "rcdel") { if (!uid) bad("Log in first"); resWipe(db, d.id, uid); return; }   const k = db.events.find(z => z.id === d.id) || bad("Event not found");
+export function evCase({ db, d, uid, admin, bad, id8, clip, blockedSet }) {
+  evCleanup(db);
+  /* delete one saved resolutions card from my own profile (works even if the event is gone) */
+  if (String(d.op || "") === "rcdel") { if (!uid) bad("Log in first"); resWipe(db, d.id, uid); return; }
+  const k = db.events.find(z => z.id === d.id) || bad("Event not found");
   if (!k.x) k.x = {};
-  if (String(d.op || "") === "evpost") { evPost({ db, k, d, uid, admin, bad, id8, clip }); return; }   if (String(d.op || "") === "rreset" && k.kind === "resolutions") { if (!uid) bad("Log in first"); resWipe(db, k.id, uid); return; }
+  if (String(d.op || "") === "evpost") { evPost({ db, k, d, uid, admin, bad, id8, clip }); return; }
+  /* reset my resolutions list: removes my list, card and shared post */
+  if (String(d.op || "") === "rreset" && k.kind === "resolutions") { if (!uid) bad("Log in first"); resWipe(db, k.id, uid); return; }
   evAct({ k, op: String(d.op || ""), d, uid, admin, bad, id8, clip, blocked: (a, b) => blockedSet(db, a).has(b) });
   if (k.kind === "resolutions" && uid && (d.op === "rsave" || d.op === "rtick")) resCard(db, k, uid, clip);
 }
 
 /* NEW3: resolutions card saved on the member's own profile (u.resCards). It is made only when they save or tick while the event is open
-   and joined, so it stays on their profile and Diary for a year even if the event is later set to draft, archived or deleted.
+   and joined, so it stays on their profile and Diary even if the event is later set to draft or archived.
    Needs the one-line edit in pub() in index.js so profiles send it (see the notes). */
 function resCard(db, k, uid, clip) {
   const u = db.users.find(z => z.id === uid), l = ((k.x || {}).rs || {})[uid];
@@ -941,18 +946,14 @@ function resCard(db, k, uid, clip) {
   const old = (u.resCards || []).find(c => c.id === k.id);
   u.resCards = (u.resCards || []).filter(c => c.id !== k.id);
   u.resCards.push({ id: k.id, title: clip(k.title, 80), y: old ? old.y : new Date().getFullYear(), items: l.map(i => ({ t: i.t, done: !!i.done })), ts: old ? old.ts : Date.now() });
-  if (u.resCards.length > 5) u.resCards = u.resCards.slice(-5); }  /* removes resolutions cards and shared posts whose event no longer exists */ export function evCleanup(db) {   const ids = new Set((db.events || []).map(e => e.id));   db.users.forEach(u => { if (u.resCards) u.resCards = u.resCards.filter(c => ids.has(c.id)); });   db.posts = db.posts.filter(p => !(p.evShare && p.event && !ids.has(p.event))); }
-/* visible for the first 30 days, hidden until a year after it was made, then visible again */
-export const resAgeOk = ts => { const age = Date.now() - (ts || 0); return age < 30 * 864e5 || age >= 365 * 864e5; };
-export const resShown = u => (u.resCards || []).filter(c => resAgeOk(c.ts));
+  if (u.resCards.length > 5) u.resCards = u.resCards.slice(-5);
+}
 
-/* wipes my resolutions for one event: card, shared Home post, list and share flags */
-export function resWipe(db, eid, uid) {
-  const u = db.users.find(z => z.id === uid);
-  if (u) u.resCards = (u.resCards || []).filter(c => c.id !== eid);
-  db.posts = db.posts.filter(p => !(p.by === uid && p.event === eid && p.evShare));
-  const k = db.events.find(z => z.id === eid), x = k && k.x;
-  if (x) [x.rs, x.rsh, x.sh].forEach(o => { if (o) delete o[uid]; });
+/* removes resolutions cards and shared posts whose event no longer exists */
+export function evCleanup(db) {
+  const ids = new Set((db.events || []).map(e => e.id));
+  db.users.forEach(u => { if (u.resCards) u.resCards = u.resCards.filter(c => ids.has(c.id)); });
+  db.posts = db.posts.filter(p => !(p.evShare && p.event && !ids.has(p.event)));
 }
 
 /* visible for the first 30 days, hidden until a year after it was made, then visible again */
