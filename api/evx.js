@@ -630,9 +630,59 @@ export function evPurge(db, id) {
   });
 }
 
+/* NEW: share from any event as a normal post on Home (it is also tagged with the event).
+   Secret Santa only includes what is already allowed to be seen (no Santa names before the reveal). One post per member per event: posting again updates it. */
+const ssSumm = (k, uid) => {
+  const s = X(k).ss || {}, joined = s.joined || {}, m = joined[uid], L = [];
+  if (!m) return L;
+  const now = Date.now(), recvOk = !!s.recvOn || (!!s.recvAt && now >= s.recvAt), rev = recvOk && (!!s.revealed || (!!s.revealAt && now >= s.revealAt));
+  const pairs = s.pairs && Object.keys(s.pairs).length ? s.pairs : ssCircle(Object.keys(joined), s.seed || "", 0);
+  const line = r => r.t + " (" + r.c + ")" + (r.why ? " - " + r.why : "");
+  L.push("🎁 My wishlist: " + wantsOf(m).map(w => w.c + ": " + w.t).join("; "));
+  if (m.never) L.push("🚫 Never recommend: " + m.never);
+  if (recvOk) {
+    const from = Object.keys(pairs).find(g => pairs[g] === uid), got = from ? ssGifts(s, from) : [];
+    const ag = s.agifts || [], need = ssNeed(s, joined, pairs), auto = ag.length ? ssAlign(ag, joined, s.seed || "", need) : {};
+    const mx = s.mix && s.mix[uid], mm = Array.isArray(mx) ? mx : mx ? [mx] : [];
+    const ids = mm.length && mm.length === Math.min(need[uid] || 1, ag.length) ? mm : (auto[uid] || []);
+    const team = ids.map(gid => ag.find(a => a.id === gid)).filter(Boolean);
+    if (got.length) { L.push("🎅 My Secret Santa sent me: " + got.map(line).join("; ")); if (team.length) L.push("🍊 Surprise gift from the team: " + line(team[0])); }
+    else if (team.length) L.push("🍊 Surprise gifts from the team: " + team.map(line).join("; "));
+  }
+  if (s.thanks && s.thanks[uid]) L.push("💌 My thank you: " + s.thanks[uid]);
+  if (rev && ssGifts(s, uid).length) L.push("✅ What I gave: " + ssGifts(s, uid).map(line).join("; "));
+  return L;
+};
+const wrapSumm = (db, uid, y) => {
+  const l = db.posts.filter(p => p.by === uid && !p.draft && !p.evShare && new Date(p.ts).getFullYear() === y), L = [];
+  if (!l.length) return L;
+  const rated = l.filter(p => p.rating > 0), cnt = {};
+  l.forEach(p => { cnt[p.type] = (cnt[p.type] || 0) + 1; });
+  const cat = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0], best = l.slice().sort((a, b) => (b.likedBy || []).length - (a.likedBy || []).length)[0];
+  L.push("📝 " + l.length + " posts in " + y);
+  if (rated.length) L.push("🍊 Average rating: " + (rated.reduce((n, p) => n + p.rating, 0) / rated.length).toFixed(1));
+  if (cat) L.push("🏷️ Most posted: " + cat[0] + " (" + cat[1] + ")");
+  if (best && (best.likedBy || []).length) L.push("❤️ Most loved: " + best.title + " (" + best.likedBy.length + " tangerines)");
+  return L;
+};
+function evPost({ db, k, d, uid, admin, bad, id8, clip }) {
+  if (!uid) bad("Log in first");
+  if (!db.users.some(u => u.id === uid)) bad("Log in first");
+  if (k.status === "draft" || k.status === "archived") bad("This event is not open");
+  if (!admin && k.kind !== "wrapped" && !inEv(k, uid)) bad("Join the event first, then you can share");
+  const y = parseInt(d.y, 10) >= 2000 ? parseInt(d.y, 10) : new Date().getFullYear();
+  const lines = k.kind === "secretsanta" ? ssSumm(k, uid) : k.kind === "wrapped" ? wrapSumm(db, uid, y) : summ(k, uid);
+  if (!lines.length) bad(k.kind === "wrapped" ? "Post something this year first" : "Take part first, then you can post it");
+  const title = clip(k.kind === "wrapped" ? "My " + y + " Wrapped" : "My " + k.title, 100), text = clip(lines.join("\n"), 10000);
+  const old = db.posts.find(p => p.by === uid && p.event === k.id && p.evShare);
+  if (old) { Object.assign(old, { title, text, media: clip(k.title, 80), edited: true }); return; }
+  db.posts.push({ id: id8(), by: uid, type: "Other", media: clip(k.title, 80), title, text, rating: 0, spoiler: false, ts: Date.now(), likedBy: [], comments: [], event: k.id, evShare: true });
+}
+
 /* the one function the api calls for the "evact" action */
 export function evCase({ db, d, uid, admin, bad, id8, clip, blockedSet }) {
   const k = db.events.find(z => z.id === d.id) || bad("Event not found");
   if (!k.x) k.x = {};
+  if (String(d.op || "") === "evpost") { evPost({ db, k, d, uid, admin, bad, id8, clip }); return; }
   evAct({ k, op: String(d.op || ""), d, uid, admin, bad, id8, clip, blocked: (a, b) => blockedSet(db, a).has(b) });
 }
