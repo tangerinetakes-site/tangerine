@@ -21,9 +21,8 @@ const SEASON = ["horror", "valentines", "pride", "womens", "cozy", "spring", "su
 /* NEW: tier, checklist, guess and link added to every seasonal event */
 /* CHANGED: the recommendation card ("link") is removed. NEW: bracket (Hall of Fame), emoji (Emoji Decoder), soundtrack (Soundtrack of My ...) */
 /* NEW2: submit (Submissions) and pitch (Fake Pitch) added to every seasonal event */
-const gTypes = kind => kind === "horror"
-  ? ["post", "question", "rate", "poll", "thisthat", "bracket", "tier", "checklist", "guess", "emoji", "soundtrack", "submit", "pitch", "list"]
-  : ["post", "question", "rate", "poll", "thisthat", "bracket", "tier", "checklist", "guess", "emoji", "soundtrack", "submit", "pitch", "ballot", "list"];
+/* NEW2: horror now gets the ballot too, so every seasonal event has the same list */
+const gTypes = kind => ["post", "question", "rate", "poll", "thisthat", "bracket", "tier", "checklist", "guess", "emoji", "soundtrack", "submit", "pitch", "ballot", "list"];
 const ROUNDS = ["Quarterfinals", "Semifinals", "Final"];
 const TIERS = ["S", "A", "B", "C", "D"]; /* NEW: tier 0 = S (5 points) ... tier 4 = D (1 point) */
 const SS_CATS = ["Movie", "Show", "Book", "Game", "Song or album", "Anime", "Other"];
