@@ -229,7 +229,7 @@ const cleanPron = d => clip(Array.isArray(d.pronouns) ? d.pronouns.join(" / ") :
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 /* CHANGED: thatShares added (This or that answers a member chose to share on their profile) */
 const pub = (u, viewer) => ({
-  id: u.id, name: u.name, handle: u.handle, bio: u.bio, avatar: u.avatar, following: u.following, top: u.top, pronouns: Array.isArray(u.pronouns) ? u.pronouns.join(" / ") : (u.pronouns || ""), bingoShares: u.bingoShares || [], thatShares: u.thatShares || [],
+  id: u.id, name: u.name, handle: u.handle, bio: u.bio, avatar: u.avatar, following: u.following, top: u.top, pronouns: Array.isArray(u.pronouns) ? u.pronouns.join(" / ") : (u.pronouns || ""), bingoShares: u.bingoShares || [], thatShares: u.thatShares || [], resCards: (u.resCards || []).filter(c => Date.now() - c.ts < 365 * DAY),
   insta: viewer === u.id || !u.igPrivate ? u.insta : "", igPrivate: u.igPrivate, links: u.links, watch: u.watch,
   ...(viewer === u.id ? { idtop: u.idtop || "", idpic: u.idpic || "", joined: u.joined || 0 } : {})
 });
