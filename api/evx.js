@@ -1,10 +1,9 @@
 /* evx.js: extra features for seasonal events (Awards predictions, Trivia, Best of, Resolutions, Secret Santa).
    All data lives inside the event itself in event.x, so nothing new is needed in META or PIECES.
-   Used by api (index.js): see the 6 small edits in api-edits.txt. */
+   Used by api (index.js): see the 6 small edits in api-edits.txt.
+   NEW: item types for seasonal events: tier list, challenge checklist, guess and reveal, Hall of Fame bracket, Emoji Decoder and
+   Soundtrack of My ... (the recommendation card was removed). Search for "NEW:" to find every change. */
 
-/* CHANGED: the music slots now come right after TV / movies.
-   The "most played" slot got its own key ("song1"), because two slots sharing the key "song" overwrote each other.
-   "song" stays the Top 4 slot, so answers already saved under "song" keep working. */
 const BEST_SLOTS = [
   { k: "tv", label: "Top 5 movies or shows of 2026, ranked", n: 5 },
   { k: "song", label: "Your top 4 most played songs, albums or artists of 2026", n: 4 },
@@ -14,7 +13,13 @@ const BEST_SLOTS = [
   { k: "more", label: "One thing from 2026 you want more of in 2027", n: 1 }
 ];
 const SEASON = ["horror", "valentines", "pride", "womens", "cozy", "spring", "summer", "fall", "custom"];
-const gTypes = kind => kind === "horror" ? ["post", "question", "rate", "poll", "thisthat", "list"] : ["post", "question", "rate", "poll", "thisthat", "ballot", "list"];
+/* NEW: tier, checklist, guess and link added to every seasonal event */
+/* CHANGED: the recommendation card ("link") is removed. NEW: bracket (Hall of Fame), emoji (Emoji Decoder), soundtrack (Soundtrack of My ...) */
+const gTypes = kind => kind === "horror"
+  ? ["post", "question", "rate", "poll", "thisthat", "bracket", "tier", "checklist", "guess", "emoji", "soundtrack", "list"]
+  : ["post", "question", "rate", "poll", "thisthat", "bracket", "tier", "checklist", "guess", "emoji", "soundtrack", "ballot", "list"];
+const ROUNDS = ["Quarterfinals", "Semifinals", "Final"];
+const TIERS = ["S", "A", "B", "C", "D"]; /* NEW: tier 0 = S (5 points) ... tier 4 = D (1 point) */
 const SS_CATS = ["Movie", "Show", "Book", "Game", "Song or album", "Anime", "Other"];
 const wantsOf = m => m.wants || (m.likes ? [{ c: "Other", t: m.likes }] : []);
 const EV_RATE = { horror: "🎃", valentines: "🧡", pride: "🌈", womens: "🩷", cozy: "❄️", spring: "🌸", summer: "☀️", fall: "🍂" };
@@ -54,6 +59,16 @@ function summ(k, uid) {
       if (["poll", "thisthat", "ballot"].includes(g.type) && r !== undefined) L.push(g.q + ": " + g.opts[r]);
       if (g.type === "question" && r) L.push(g.q + ": " + r);
       if (g.type === "list") { const m = ((x.gl || {})[g.id] || []).filter(z => z.by === uid).map(z => z.t); if (m.length) L.push(g.q + ": " + m.join(", ")); }
+      /* NEW: tier list, checklist and guess lines for sharing */
+      if (g.type === "tier" && r && typeof r === "object" && !Array.isArray(r)) {
+        const rows = TIERS.map((n, ti) => { const l = (g.opts || []).filter((_, i) => r[i] === ti); return l.length ? n + ": " + l.join(", ") : ""; }).filter(Boolean);
+        if (rows.length) L.push(g.q + " - " + rows.join(" | "));
+      }
+      if (g.type === "checklist" && Array.isArray(r) && r.length) L.push(g.q + ": " + r.length + "/" + (g.opts || []).length + " done");
+      if (g.type === "guess" && typeof r === "string" && r) L.push(g.q + ": " + r);
+      if (g.type === "bracket" && r && typeof r === "object") { const n = Object.keys(r).length; if (n) L.push(g.q + ": voted in " + n + " match" + (n === 1 ? "" : "es")); }
+      if (g.type === "emoji" && r && typeof r === "object") { const l = (g.pz || []).filter(p => r[p.id]).map(p => p.e + " " + r[p.id]); if (l.length) L.push(g.q + ": " + l.join("; ")); }
+      if (g.type === "soundtrack") { const m = ((x.gl || {})[g.id] || []).find(z => z.by === uid); if (m) L.push(g.q + ": " + m.t + (m.why ? " - " + m.why : "")); }
     });
   }
   return L;
@@ -90,7 +105,7 @@ const unfinished = (k, u) => {
 /* Secret Santa flow: join = send your wishlist (it locks the moment giving opens). When the admin opens giving (date or button) everyone is
    assigned a person and sees that person's wishlist, then sends them 1 to 3 recommendations (locked the moment gifts are delivered).
    When the admin delivers gifts (date or button) each person receives theirs, plus 1 surprise gift from the team matched to their wishlist.
-   CHANGED: if someone's Santa sent nothing, they get 3 team surprise gifts instead (not just 1).
+   If someone's Santa sent nothing, they get 3 team surprise gifts instead (not just 1).
    The reveal (who was who) can only happen AFTER gifts are delivered.
    Secret Santa assignment: one circle, each person gives to the next. The order comes from a seed saved with the event,
    so everyone sees the same result without the admin matching anyone. It is saved ("frozen") the first time giving is used. */
@@ -102,8 +117,7 @@ const ssCircle = (ids, seed, t) => {
   return pairs;
 };
 const ssGifts = (s, u) => { const g = s.gifts && s.gifts[u]; return Array.isArray(g) ? g : g ? [g] : []; };
-/* NEW: how many surprise gifts each member should get.
-   3 if their Santa sent nothing, 1 if their Santa did send picks. */
+/* how many surprise gifts each member should get. 3 if their Santa sent nothing, 1 if their Santa did send picks. */
 const ssNeed = (s, joined, pairs) => {
   const o = {};
   Object.keys(joined).forEach(u => {
@@ -114,7 +128,7 @@ const ssNeed = (s, joined, pairs) => {
 };
 /* surprise gifts from the team, matched to each member's wishlist categories. Gifts in a category the member asked for are preferred,
    and the least-used one is picked first so they spread out. Same seed = same result, so it is stable between page loads.
-   CHANGED: returns a LIST of gift ids per member (need[u] of them, all different; fewer only if there are not enough gifts in the pool). */
+   Returns a LIST of gift ids per member (need[u] of them, all different; fewer only if there are not enough gifts in the pool). */
 const ssAlign = (ag, joined, seed, need) => {
   const out = {}; if (!ag.length) return out;
   const use = {}; ag.forEach(a => { use[a.id] = 0; });
@@ -136,12 +150,11 @@ export function evView(k, uid, admin) {
   const x = X(k), on = ["predictions", "trivia", "bestof", "resolutions", "secretsanta", "wrapped"].includes(k.kind);
   const v = { kind: k.kind, on: on || SEASON.includes(k.kind), closed: !!x.closed };
   if (!v.on) return v;
-  /* NEW: join state and the admin's "how it works" text (members only see the text after they join) */
   v.inEv = !!admin || inEv(k, uid);
   v.hasHow = !!x.how;
   v.how = (admin || inEv(k, uid)) ? (x.how || "") : "";
   v.joinN = Object.values(x.jn || {}).filter(Boolean).length;
-  { /* NEW: live participation summary for everyone, member list and nudge info */
+  {
     const ids = k.kind === "wrapped" ? [] : memberIds(k), did = ids.filter(u => started(k, u)).length;
     v.part = { joined: ids.length, done: did, left: ids.length - did };
     v.pin = x.pin || null;
@@ -202,7 +215,8 @@ export function evView(k, uid, admin) {
   if (SEASON.includes(k.kind)) {
     const gr = x.gr || {}, gl = x.gl || {};
     v.types = gTypes(k.kind);
-    v.items = (x.gi || []).filter(g => admin || !g.draft).map(g => {
+    v.tiers = TIERS; /* NEW */
+    v.items = (x.gi || []).filter(g => g.type !== "link" && (admin || !g.draft)).map(g => {
       const r = gr[g.id] || {}, vals = Object.entries(r);
       const o = { draft: !!g.draft, id: g.id, type: g.type, q: g.q, body: g.body || "", opts: g.opts || [], mine: uid && r[uid] !== undefined ? r[uid] : -1 };
       if (g.type === "question") { o.ans = vals.slice(-30).map(([u, t]) => ({ id: u, t })); o.mine = uid && r[uid] ? r[uid] : ""; }
@@ -212,18 +226,66 @@ export function evView(k, uid, admin) {
         o.total = vals.length; if (g.type !== "ballot" || x.closed || admin) o.counts = c;
       }
       if (g.type === "list") o.entries = (gl[g.id] || []).map(e => ({ id: e.id, by: e.by, t: e.t, own: e.by === uid }));
+      /* NEW: tier list. Everyone's tiers are averaged (S = 5 points ... D = 1 point). Each item lands in the tier closest to its average. */
+      if (g.type === "tier") {
+        const sums = (g.opts || []).map(() => ({ s: 0, n: 0 }));
+        vals.forEach(([, m]) => { if (m && typeof m === "object") Object.entries(m).forEach(([i, t]) => { if (sums[i] && t >= 0 && t < TIERS.length) { sums[i].s += TIERS.length - t; sums[i].n++; } }); });
+        o.mine = uid && r[uid] && typeof r[uid] === "object" ? r[uid] : {};
+        o.total = vals.length;
+        o.rank = (g.opts || []).map((t, i) => { const z = sums[i], avg = z.n ? z.s / z.n : 0; return { i, t, n: z.n, avg, tier: z.n ? Math.min(TIERS.length - 1, Math.max(0, Math.round(TIERS.length - avg))) : -1 }; });
+      }
+      /* NEW: challenge checklist: my ticked tasks, how many tapped each task, how many people finished all of them */
+      if (g.type === "checklist") {
+        const tot = (g.opts || []).length;
+        o.mine = uid && Array.isArray(r[uid]) ? r[uid] : [];
+        o.total = vals.length;
+        o.finished = vals.filter(([, a]) => Array.isArray(a) && a.length >= tot).length;
+        o.counts = (g.opts || []).map((_, i) => vals.filter(([, a]) => Array.isArray(a) && a.includes(i)).length);
+      }
+      /* NEW: guess and reveal: the answer stays hidden until the admin closes the event (admins always see it) */
+      if (g.type === "guess") {
+        const mine = uid && typeof r[uid] === "string" ? r[uid] : "", q = { acc: g.acc || [] };
+        o.mine = mine; o.total = vals.length; o.opts = [];
+        o.revealed = !!x.closed;
+        if (x.closed || admin) { o.ans = q.acc[0] || ""; o.right = vals.filter(([, t]) => isRight(q, t)).length; }
+        o.ok = x.closed && mine ? isRight(q, mine) : null;
+      }
+      /* NEW: link card */
+      /* NEW: Hall of Fame bracket. 8 entries, 3 rounds. Members vote in the open round, the admin locks it and the winners move on.
+         A tie goes to the higher seed (the one listed first). Only finished rounds show winners. */
+      if (g.type === "bracket") {
+        const E = g.opts || [], rd = Math.min(3, Math.max(0, g.rd || 0)), mineB = uid && r[uid] && typeof r[uid] === "object" && !Array.isArray(r[uid]) ? r[uid] : {};
+        const tally = (ri, mi) => { const c = [0, 0], key = ri + ":" + mi; vals.forEach(([, m]) => { if (m && typeof m === "object" && (m[key] === 0 || m[key] === 1)) c[m[key]]++; }); return c; };
+        let cur = E.map((_, i) => i); const rounds = [];
+        for (let ri = 0; ri < 3 && ri <= rd; ri++) {
+          const next = [], ms = [];
+          for (let mi = 0; mi < cur.length / 2; mi++) {
+            const a = cur[2 * mi], b = cur[2 * mi + 1], c = tally(ri, mi), win = c[1] > c[0] ? b : a, mv = mineB[ri + ":" + mi];
+            ms.push({ a: E[a], b: E[b], ca: c[0], cb: c[1], win: rd > ri ? (win === a ? 0 : 1) : -1, mine: mv === 0 || mv === 1 ? mv : -1 });
+            next.push(win);
+          }
+          rounds.push({ name: ROUNDS[ri], open: ri === rd, matches: ms });
+          cur = next;
+        }
+        o.rd = rd; o.rounds = rounds; o.champ = rd >= 3 ? E[cur[0]] : ""; o.total = vals.length; o.mine = -1;
+      }
+      /* NEW: Emoji Decoder. One item, up to 10 emoji puzzles. Answers show when the event closes (admins always see them). */
+      if (g.type === "emoji") {
+        const my = uid && r[uid] && typeof r[uid] === "object" && !Array.isArray(r[uid]) ? r[uid] : {}, show = !!x.closed || !!admin;
+        o.revealed = !!x.closed; o.total = vals.length; o.mine = -1;
+        o.pz = (g.pz || []).map(p => ({ id: p.id, e: p.e, mine: my[p.id] || "", ans: show ? (p.acc || [])[0] || "" : "", ok: x.closed && my[p.id] ? isRight(p, my[p.id]) : null, right: show ? vals.filter(([, m]) => m && typeof m === "object" && isRight(p, m[p.id])).length : 0 }));
+        o.score = x.closed ? o.pz.filter(p => p.ok).length : 0;
+      }
+      /* NEW: Soundtrack of My ... : each member adds one song and one line about why; everyone sees the shared playlist. */
+      if (g.type === "soundtrack") { o.entries = (gl[g.id] || []).map(z => ({ id: z.id, by: z.by, t: z.t, why: z.why || "", own: z.by === uid })); o.mine = -1; }
       return o;
     });
   }
   if (k.kind === "secretsanta") {
-    /* three steps, each opened by a date or by the admin pressing "allow now":
-       1) wishlist  2) giving (you see only the wishlist of the person you were assigned)  3) receiving, then the reveal of who your Santa was.
-       CHANGED: the reveal only works after gifts are delivered (recvOk). */
     const s = x.ss || {}, joined = s.joined || {}, me = uid ? joined[uid] : null;
     const nowT = Date.now(), giveOk = !!s.giveOn || (!!s.giveAt && nowT >= s.giveAt), recvOk = !!s.recvOn || (!!s.recvAt && nowT >= s.recvAt), rev = recvOk && (!!s.revealed || (!!s.revealAt && nowT >= s.revealAt));
     const frozen = !!(s.pairs && Object.keys(s.pairs).length), pairs = frozen ? s.pairs : ssCircle(Object.keys(joined), s.seed || "", 0);
     const pick = r => ({ c: r.c, t: r.t, why: r.why });
-    /* CHANGED: surprise gifts. need = 3 for someone whose Santa sent nothing, 1 for everyone else. */
     const ag = s.agifts || [], need = ssNeed(s, joined, pairs), auto = recvOk && ag.length ? ssAlign(ag, joined, s.seed || "", need) : {};
     const teamOf = u => {
       const m = s.mix && s.mix[u], mm = Array.isArray(m) ? m : m ? [m] : [];
@@ -236,18 +298,17 @@ export function evView(k, uid, admin) {
     v.me = me ? { wants: wantsOf(me), never: me.never } : null;
     if (uid && me) {
       const toId = pairs[uid], r = toId && joined[toId];
-      v.to = giveOk && r ? { id: rev ? toId : "", wants: wantsOf(r), never: r.never } : null; /* who it is stays hidden until the reveal */
+      v.to = giveOk && r ? { id: rev ? toId : "", wants: wantsOf(r), never: r.never } : null;
       v.needMore = giveOk && !r;
       v.gift = ssGifts(s, uid).map(pick);
       const from = Object.keys(pairs).find(g => pairs[g] === uid), got = from ? ssGifts(s, from) : [];
       if (recvOk) {
         const team = teamOf(uid);
-        if (got.length) { v.got = { from: rev ? from : "", items: got.map(pick) }; v.bonus = team.length ? pick(team[0]) : null; } /* Santa sent picks: 1 surprise gift as a bonus */
-        else if (team.length) { v.got = { from: "", team: true, items: team.map(pick) }; v.bonus = null; } /* Santa sent nothing: 3 team gifts take its place */
+        if (got.length) { v.got = { from: rev ? from : "", items: got.map(pick) }; v.bonus = team.length ? pick(team[0]) : null; }
+        else if (team.length) { v.got = { from: "", team: true, items: team.map(pick) }; v.bonus = null; }
         else v.bonus = null;
       }
       v.thanks = s.thanks && s.thanks[uid] ? s.thanks[uid] : "";
-      /* CHANGED: only name the Santa if they actually sent picks (not when the team gift took their place) */
       if (rev && from && ssGifts(s, from).length) v.santa = from;
     }
     const sh = s.share || {}; v.shares = [];
@@ -284,7 +345,6 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
   const member = () => { if (!uid) bad("Log in first"); };
   const open = () => { if (x.closed) bad("This is closed"); };
 
-  /* NEW: admin writes the long "how to take part / how it works" text, members join and leave */
   if (op === "ehow") { if (!admin) bad("Admins only"); x.how = clip(d.text, 6000); return; }
   if (op === "enudge") { if (!admin) bad("Admins only"); x.nudgeAt = Date.now(); x.nudgeMsg = clip(d.t, 160); return; }
   if (op === "epin") {
@@ -295,17 +355,16 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
   if (op === "eremove") {
     if (!admin) bad("Admins only");
     const u = String(d.u || ""); if (!u) bad("Pick a member");
-    x.jn = x.jn || {}; x.jn[u] = 0; /* they are out; their answers are kept and they can join again */
-    if (x.ss && x.ss.joined && !(x.ss.pairs && Object.keys(x.ss.pairs).length)) delete x.ss.joined[u]; /* Secret Santa: assignments stay once giving has started */
+    x.jn = x.jn || {}; x.jn[u] = 0;
+    if (x.ss && x.ss.joined && !(x.ss.pairs && Object.keys(x.ss.pairs).length)) delete x.ss.joined[u];
     return;
   }
   if (op === "ejoin") {
     member();
     x.jn = x.jn || {};
-    x.jn[uid] = inEv(k, uid) ? 0 : Date.now(); /* join (saves the time), or leave (their answers are kept) */
+    x.jn[uid] = inEv(k, uid) ? 0 : Date.now();
     return;
   }
-  /* NEW: members must join before they can take part (admins are always in) */
   if (!admin && uid && !inEv(k, uid)) bad("Join the event first, then you can take part");
 
   if (op === "share" && k.kind === "wrapped") {
@@ -437,10 +496,30 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       if (!gTypes(k.kind).includes(type)) bad("That type is not available here");
       if (!q) bad("Write the post, question or title first");
       if (x.gi.length >= 30) bad("Up to 30 items");
-      const opts = String(d.o || "").split("\n").map(l => clip(l, 80)).filter(Boolean).slice(0, 8);
+      /* NEW: how many lines each type allows: tier list 2 to 12 items, checklist 3 to 10 tasks, guess up to 5 accepted answers, others 2 to 8 choices */
+      const lim = type === "tier" ? 12 : type === "checklist" ? 10 : type === "guess" ? 5 : 8;
+      const opts = String(d.o || "").split("\n").map(l => clip(l, type === "checklist" ? 100 : 80)).filter(Boolean).slice(0, lim);
       if ((type === "poll" || type === "ballot") && opts.length < 2) bad("Add at least 2 choices, one per line");
       if (type === "thisthat" && opts.length !== 2) bad("This or that needs exactly 2 choices, one per line");
-      x.gi.unshift({ id: id8(), type, q, ...(d.draft ? { draft: true } : {}), body: clip(d.b, 600), opts: ["poll", "thisthat", "ballot"].includes(type) ? opts : [], ts: Date.now() });
+      if (type === "tier" && opts.length < 2) bad("Add at least 2 things to rank, one per line (up to 12)");
+      if (type === "checklist" && opts.length < 3) bad("Add 3 to 10 tasks, one per line");
+      if (type === "guess" && !opts.length) bad("Type the correct answer. Extra lines are other accepted answers.");
+      if (type === "bracket" && opts.length !== 8) bad("A bracket needs exactly 8 entries, one per line");
+      /* emoji puzzles: one per line, "emojis | answer | other accepted answer (optional)" */
+      let pz = [];
+      if (type === "emoji") {
+        pz = String(d.o || "").split("\n").map(l => l.trim()).filter(Boolean).slice(0, 10).map(l => {
+          const p = l.split("|").map(s => clip(s, 60).trim()).filter(Boolean);
+          if (p.length < 2 || p.length > 5) bad("Each line: emojis | answer | other accepted answer (optional). Problem line: " + clip(l, 40));
+          return { id: id8(), e: p[0], acc: p.slice(1) };
+        });
+        if (!pz.length) bad("Add at least 1 puzzle");
+      }
+      x.gi.unshift({
+        id: id8(), type, q, ...(d.draft ? { draft: true } : {}), body: clip(d.b, 600),
+        opts: ["poll", "thisthat", "ballot", "tier", "checklist", "bracket"].includes(type) ? opts : [],
+        ...(type === "guess" ? { acc: opts } : {}), ...(type === "bracket" ? { rd: 0 } : {}), ...(type === "emoji" ? { pz } : {}), ts: Date.now()
+      });
       return;
     }
     if (op === "gpub") { if (!admin) bad("Admins only"); const g = item(); if (g.draft) delete g.draft; else g.draft = true; return; }
@@ -451,7 +530,70 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       if (g.type === "question") { const t = clip(d.t, 500); if (!t) bad("Write your answer first"); r[uid] = t; return; }
       if (g.type === "rate") { const n = parseInt(d.n, 10); if (n === 0) { delete r[uid]; return; } if (!(n >= 1 && n <= 5)) bad("Pick 1 to 5"); r[uid] = { n, t: clip(d.t, 300) }; return; }
       if (["poll", "thisthat", "ballot"].includes(g.type)) { const i = parseInt(d.i, 10); if (!(i >= 0 && i < g.opts.length)) bad("Pick a choice"); if (r[uid] === i) delete r[uid]; else r[uid] = i; return; }
+      /* NEW: tier list. d.ii = which item, d.ti = which tier (0 = S ... 4 = D). Tapping the same tier again removes it. */
+      if (g.type === "tier") {
+        const ii = parseInt(d.ii, 10), ti = parseInt(d.ti, 10);
+        if (!(ii >= 0 && ii < g.opts.length)) bad("Pick an item");
+        const m = r[uid] && typeof r[uid] === "object" && !Array.isArray(r[uid]) ? r[uid] : {};
+        if (m[ii] === ti || ti === -1) delete m[ii];
+        else { if (!(ti >= 0 && ti < TIERS.length)) bad("Pick a tier"); m[ii] = ti; }
+        if (Object.keys(m).length) r[uid] = m; else delete r[uid];
+        return;
+      }
+      /* NEW: checklist. d.ii = which task, tapping again un-ticks it. */
+      if (g.type === "checklist") {
+        const ii = parseInt(d.ii, 10);
+        if (!(ii >= 0 && ii < g.opts.length)) bad("Pick a task");
+        const a = Array.isArray(r[uid]) ? r[uid].slice() : [], at = a.indexOf(ii);
+        if (at >= 0) a.splice(at, 1); else a.push(ii);
+        a.sort((p, q) => p - q);
+        if (a.length) r[uid] = a; else delete r[uid];
+        return;
+      }
+      /* NEW: bracket vote in the OPEN round. d.mi = which match, d.s = 0 or 1 (which side). Tapping the same side again removes the vote. */
+      if (g.type === "bracket") {
+        const rd = g.rd || 0; if (rd >= 3) bad("This bracket is finished");
+        const mi = parseInt(d.mi, 10), s = parseInt(d.s, 10), nm = (g.opts.length >> (rd + 1));
+        if (!(mi >= 0 && mi < nm)) bad("Pick a match");
+        if (s !== 0 && s !== 1) bad("Pick a side");
+        const m = r[uid] && typeof r[uid] === "object" && !Array.isArray(r[uid]) ? r[uid] : {}, key = rd + ":" + mi;
+        if (m[key] === s) delete m[key]; else m[key] = s;
+        if (Object.keys(m).length) r[uid] = m; else delete r[uid];
+        return;
+      }
+      /* NEW: emoji puzzle guess. d.p = puzzle id, d.t = the guess. You can change it until the event closes. */
+      if (g.type === "emoji") {
+        const p = (g.pz || []).find(z => z.id === d.p) || bad("Puzzle not found"), t = clip(d.t, 100);
+        if (!t) bad("Type your guess first");
+        const m = r[uid] && typeof r[uid] === "object" && !Array.isArray(r[uid]) ? r[uid] : {};
+        m[p.id] = t; r[uid] = m;
+        return;
+      }
+      /* NEW: guess and reveal. You can change your answer until the event is closed. */
+      if (g.type === "guess") { const t = clip(d.t, 100); if (!t) bad("Type your answer first"); r[uid] = t; return; }
       bad("Nothing to answer here");
+    }
+    /* NEW: admin locks the open bracket round and starts the next one (d.back = go back a round) */
+    if (op === "gnext") {
+      if (!admin) bad("Admins only");
+      const g = item(); if (g.type !== "bracket") bad("Not a bracket");
+      const rd = g.rd || 0;
+      if (d.back) { if (rd <= 0) bad("Already at the first round"); g.rd = rd - 1; }
+      else { if (rd >= 3) bad("The bracket is finished"); g.rd = rd + 1; }
+      return;
+    }
+    /* NEW: Soundtrack of My ... : one song per member (adding again replaces it), with one line about why */
+    if (op === "gsong") {
+      member(); open();
+      const g = item(); if (g.type !== "soundtrack") bad("Not a soundtrack");
+      const t = clip(d.t, 120), why = clip(d.why, 200);
+      if (!t) bad("Add a song first");
+      if (!why) bad("Add one line about why you picked it");
+      const l = x.gl[g.id] || (x.gl[g.id] = []), mine = l.find(z => z.by === uid);
+      if (mine) { mine.t = t; mine.why = why; mine.ts = Date.now(); return; }
+      if (l.length >= 100) bad("This playlist is full");
+      l.push({ id: id8(), by: uid, t, why, ts: Date.now() });
+      return;
     }
     if (op === "gladd") {
       member(); open();
@@ -473,15 +615,12 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
     }
   }
 
-  /* ---- Secret Santa: wishlist first, then giving opens, then receiving opens (each by date or by the admin).
-          Everyone is assigned one person automatically and sends them 1 to 3 recommendations.
-          The reveal (who was who) only works after gifts are delivered. ---- */
+  /* ---- Secret Santa ---- */
   if (k.kind === "secretsanta") {
     const s = x.ss || (x.ss = { joined: {}, pairs: {}, gifts: {}, thanks: {}, revealed: false });
     s.joined = s.joined || {}; s.gifts = s.gifts || {}; s.thanks = s.thanks || {};
     const giveOk = () => !!s.giveOn || (!!s.giveAt && Date.now() >= s.giveAt);
     const recvOk = () => !!s.recvOn || (!!s.recvAt && Date.now() >= s.recvAt);
-    /* CHANGED: the reveal needs gifts to be delivered first */
     const rev = () => recvOk() && (!!s.revealed || (!!s.revealAt && Date.now() >= s.revealAt));
     const isFrozen = () => !!(s.pairs && Object.keys(s.pairs).length);
     const freeze = () => {
@@ -533,7 +672,6 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       member();
       if (!recvOk()) bad("Gifts are not delivered yet");
       const f = from(uid);
-      /* thanks works for a Santa's picks or, when the Santa sent nothing, for the team's surprise gifts */
       if (!((f && ssGifts(s, f).length) || (s.agifts || []).length)) bad("Your gift has not arrived yet");
       const t = clip(d.t, 400);
       if (!t) bad("Write your thank you first");
@@ -553,8 +691,6 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       if (sf[kk]) delete sf[kk]; else sf[kk] = 1;
       return;
     }
-    /* Surprise Santa: extra picks from the admin. Each member gets 1 as a bonus, matched to the categories on their wishlist.
-       CHANGED: someone whose Santa sent nothing gets 3 of them instead. */
     if (op === "ssadd") {
       if (!admin) bad("Admins only");
       s.agifts = s.agifts || [];
@@ -569,7 +705,6 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       s.agifts = (s.agifts || []).filter(a => a.id !== d.a); s.mix = {};
       return;
     }
-    /* save a fresh wishlist-aligned shuffle of the surprise gifts (without it, the same matching is worked out automatically) */
     if (op === "ssmix") {
       if (!admin) bad("Admins only");
       const g = s.agifts || [], ids = Object.keys(s.joined);
@@ -578,7 +713,6 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       s.mix = ssAlign(g, s.joined, id8(), ssNeed(s, s.joined, s.pairs || {}));
       return;
     }
-    /* schedule: when giving opens, when picks open, when members see who their Secret Santa was. Empty = not scheduled. */
     if (op === "ssdates") {
       if (!admin) bad("Admins only");
       const a = Number(d.give) || 0, b = Number(d.recv) || 0, c = Number(d.reveal) || 0;
@@ -588,8 +722,6 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
       s.giveAt = a > 0 ? a : 0; s.recvAt = b > 0 ? b : 0; s.revealAt = c > 0 ? c : 0;
       return;
     }
-
-    /* admin override: open or close a step right now. Opening giving also saves the assignment. */
     if (op === "ssphase") {
       if (!admin) bad("Admins only");
       const kk = String(d.k || "");
@@ -600,12 +732,10 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
     }
     if (op === "ssreveal") {
       if (!admin) bad("Admins only");
-      /* CHANGED: can only be turned on after gifts are delivered (turning it off is always allowed) */
       if (!s.revealed && !recvOk()) bad("Deliver the gifts first, then reveal");
       s.revealed = !s.revealed;
       return;
     }
-    /* admin: start over (wishlists stay, assignments, gifts and thank-yous are cleared) */
     if (op === "ssreset") {
       if (!admin) bad("Admins only");
       s.pairs = {}; s.gifts = {}; s.thanks = {}; s.mix = {}; s.revealed = false; s.giveOn = false; s.recvOn = false; s.seed = id8();
@@ -630,7 +760,7 @@ export function evPurge(db, id) {
   });
 }
 
-/* NEW: share from any event as a normal post on Home (it is also tagged with the event).
+/* share from any event as a normal post on Home (it is also tagged with the event).
    Secret Santa only includes what is already allowed to be seen (no Santa names before the reveal). One post per member per event: posting again updates it. */
 const ssSumm = (k, uid) => {
   const s = X(k).ss || {}, joined = s.joined || {}, m = joined[uid], L = [];
