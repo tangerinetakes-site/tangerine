@@ -30,10 +30,10 @@
 .rt{display:flex;align-items:center;gap:8px;min-height:56px;padding:8px 10px;border:0;border-radius:0;background:var(--bg);color:inherit;font:inherit;font-size:.92rem;line-height:1.25;text-align:left;overflow-wrap:anywhere;width:100%}
 button.rt{cursor:pointer}
 .rt>span{flex:1;min-width:0}
-.ck{flex:none;width:22px;height:22px;border:2px solid var(--o);border-radius:6px;background:var(--bg);display:inline-flex;align-items:center;justify-content:center}
+.ck{flex:none;width:16px;height:16px;border:1.5px solid var(--o);border-radius:4px;background:var(--bg);display:inline-flex;align-items:center;justify-content:center}
 .rt.on{background:color-mix(in srgb,var(--o) 10%,var(--bg))}
 .rt.on .ck{background:var(--o)}
-.rt.on .ck::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.rt.on .ck::after{content:"";width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
 .rt.on>span{text-decoration:line-through;opacity:.7}
 @media(max-width:560px){.rgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.rt{font-size:.88rem;padding:8px}}
 #tg .evth-horror .prevwrap .panel{background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important}
@@ -1200,8 +1200,8 @@ function diaryView(u){const mine=me()&&me().id===u.id,sl=mine?getStreaks().flatM
  return `<div class="actions" style="margin:0 0 14px"><button class="btn ghost" data-a="profile" data-id="${u.id}" data-back="1">← Back</button><button class="btn ghost" data-a="watch" data-id="${u.id}">📌 Watchlist</button>${mine?`<button class="btn ghost" data-a="streaks" data-id="${u.id}">🔥 Streaks</button>`:''}</div>
  <section class="panel"><h2>${mine?'My diary':esc(u.name)+"'s diary"}</h2>
  <div class="filters" style="margin:10px 0"><select id="dyear" aria-label="Year" style="width:auto"><option value="All">All years</option>${years.map(y=>`<option${String(y)===String(dyear)?' selected':''}>${y}</option>`).join('')}</select><select id="dcat" aria-label="Category" style="width:auto">${['All',...cats].map(t=>`<option value="${t}"${t===dcat?' selected':''}>${t==='All'?'All categories':t+' ('+inY.filter(p=>p.type===t).length+')'}</option>`).join('')}</select></div>
- <p style="margin:0"><b>${n}</b> ${word} ${dyear==='All'?'logged so far':'in '+dyear}</p></section>`+resCardsHtml(u,mine)+
- (l.length?`<section class="panel dlist">${l.map(p=>p.local?`<div class="cm" style="align-items:center;flex-wrap:wrap"><span style="flex:1 1 240px"><b>${esc(p.type)} - ${esc(p.media)}</b> - <span class="rate">${stars(p.rating)}</span> <span class="tag">🔥 streak</span>${p.text?`<br><span class="hint">${esc(p.text)}</span>`:''}</span><span class="hint" style="margin:0">${new Date(p.ts).toLocaleDateString()}</span></div>`:`<div class="cm" style="align-items:center;flex-wrap:wrap"><button class="link" data-a="open" data-id="${p.id}" style="flex:1 1 240px;text-align:left">${esc(p.type)} - ${esc(p.media)} - <span class="rate">${stars(p.rating)}</span></button><span class="hint" style="margin:0">${new Date(p.ts).toLocaleDateString()}</span></div>`).join('')}</section>`:'<p class="empty">Nothing peeled yet. Share your take to start your diary.</p>')}
+ <p style="margin:0"><b>${n}</b> ${word} ${dyear==='All'?'logged so far':'in '+dyear}</p></section>`+
+ (l.length?`<section class="panel dlist">${l.map(p=>p.local?`<div class="cm" style="align-items:center;flex-wrap:wrap"><span style="flex:1 1 240px"><b>${esc(p.type)} - ${esc(p.media)}</b> - <span class="rate">${stars(p.rating)}</span> <span class="tag">🔥 streak</span>${p.text?`<br><span class="hint">${esc(p.text)}</span>`:''}</span><span class="hint" style="margin:0">${new Date(p.ts).toLocaleDateString()}</span></div>`:`<div class="cm" style="align-items:center;flex-wrap:wrap"><button class="link" data-a="open" data-id="${p.id}" style="flex:1 1 240px;text-align:left">${esc(p.type)} - ${esc(p.media)} - <span class="rate">${stars(p.rating)}</span></button><span class="hint" style="margin:0">${new Date(p.ts).toLocaleDateString()}</span></div>`).join('')}</section>`:'<p class="empty">Nothing peeled yet. Share your take to start your diary.</p>')+resCardsHtml(u,mine)}
 const forgotView=()=>`<section class="panel"><h2>Forgot password</h2><p class="hint">Enter your username or the email you signed up with. We will email you a reset link.</p><label for="fg-w">Username or email</label><input id="fg-w" autocapitalize="none"><div class="actions"><button class="btn" data-a="sendforgot">Email me a link</button><button class="btn ghost" data-a="join">Back</button></div></section>`;
 const resetView=()=>`<section class="panel"><h2>Choose a new password</h2><label for="rs-p">New password</label><input id="rs-p" type="password" autocomplete="new-password" placeholder="At least 6 characters"><div class="actions"><button class="btn" data-a="doreset">Save and log in</button></div></section>`;
 function watchView(u){const mine=me()&&me().id===u.id,l=u.watch||[];if(mine)return listTabs('watch')+watchBody(u,mine,l);return watchBody(u,mine,l)}
@@ -2241,7 +2241,7 @@ function evFeat(e,asM){let f=e.f;if(!f||!f.on)return'';if(asM)f=Object.assign({}
   if(m){
    if(f.mine.length)h+=`<div class="rgrid">${f.mine.map((r,i)=>`<button type="button" class="rt${r.done?' on':''}" data-a="evop" data-id="${id}" data-op="rtick" data-i="${i}" aria-pressed="${!!r.done}"><i class="ck" aria-hidden="true"></i><span>${esc(r.t)}</span></button>`).join('')}</div><p class="hint" style="margin:2px 0 6px">Tap a box to tick it off. Your card is saved in your Diary and on your profile for a year, even after the event ends.</p>`;
    if(!f.closed){
-    const vals=f.mine.map(r=>r.t),form=`<div class="rgrid rf">${Array.from({length:12},(_,k)=>`<input class="rsin" maxlength="100" aria-label="Resolution ${k+1}" placeholder="${k+1}" value="${esc(vals[k]||'')}">`).join('')}</div><div class="actions">${evBtn(id,'rsave',f.mine.length?'Update my card':'Save my card')}</div><p class="hint" style="margin:4px 0 0">Fill in up to 12 boxes. Empty boxes are skipped.</p>`;
+    const vals=f.mine.map(r=>r.t),form=`<textarea class="rsin" rows="12" aria-label="Your resolutions, one per line" placeholder="One resolution per line (up to 12)" style="width:100%;min-height:260px;line-height:1.6">${esc(vals.join('\n'))}</textarea><div class="actions">${evBtn(id,'rsave',f.mine.length?'Update my card':'Save my card')}</div><p class="hint" style="margin:4px 0 0">Write one resolution per line, up to 12. Empty lines are skipped.</p>`;
     h+=f.mine.length?`<details style="margin:10px 0 0"><summary style="cursor:pointer;font-weight:700">✏️ Edit my card</summary>${form}</details>`:`<p style="margin:6px 0 0;font-weight:700">Fill in your resolutions</p>${form}`}}
   h+=closeBtn}
  if(e.kind==='secretsanta')h+=ssFeat(f,m,ad,id,login,closeBtn);
@@ -2921,7 +2921,7 @@ app.addEventListener('click',async e=>{
   if(op==='ppick'||op==='pwin'){v.c=b.dataset.c;v.i=+b.dataset.i}
   if(op==='tans'){v.q=b.dataset.c;const ti=$('tq-'+v.q);v.t=ti?ti.value.trim():'';if(!v.t){toast('Type your answer first');return}}
   if(op==='rtick')v.i=+b.dataset.i;
-  if(op==='rsave')v.items=[...app.querySelectorAll('.rsin')].map(i=>i.value);
+  if(op==='rsave')v.items=[...app.querySelectorAll('.rsin')].flatMap(i=>i.value.split('\n')).map(x=>x.trim()).filter(Boolean).slice(0,12);
   if(op==='bsave'){v.e={};app.querySelectorAll('.evb').forEach(i=>{(v.e[i.dataset.s]=v.e[i.dataset.s]||[])[+i.dataset.n]=i.value.trim()})}
   if(op==='ssjoin'){v.wants=[0,1,2].map(i=>({c:$('ss-wc'+i).value,t:$('ss-wt'+i).value.trim()})).filter(w=>w.t);v.never=$('ss-n').value}
   if(op==='ssgift')v.recs=[0,1,2].map(i=>({c:$('ss-rc'+i).value,t:$('ss-rt'+i).value.trim(),why:$('ss-rw'+i).value.trim()})).filter(r=>r.t||r.why);
