@@ -1885,7 +1885,8 @@ async function run(req, res) {
       }
       case "delevent": {
         if (!isAdmin()) bad("Admins only");
-        evCleanup(db);x => x.id !== d.id);
+        
+        x => x.id !== d.id);
         db.posts.forEach(p => { if (p.event === d.id) delete p.event; });
         break;
       }
