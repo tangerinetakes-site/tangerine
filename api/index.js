@@ -192,10 +192,10 @@ const canReviewPitch = (db, id) => !!id && (isAdminU(db, U(db, id)) || tRolesOf(
 const isTeam = (db, id) => !!id && (canReviewPitch(db, id) || rolesOf(db, id).length > 0 || tRolesOf(db, id).length > 0 || !!db.crew[id]);
 /* The lead admin (the ADMIN_HANDLE set in Vercel) can always pitch and submit, even when the boxes are off. */
 const isLeadU = (db, id) => !!id && !!U(db, id) && isAdminHandle(U(db, id).handle);
-const canPitch = (db, id) => !!id && (isLeadU(db, id) || (!isTeam(db, id) && !!db.pitchOpen));
+const canPitch = (db, id) => !!id && (isLeadU(db, id) || !!db.pitchOpen);
 /* Submission box: same rules as pitches, with its own on/off switch. Reviewers always see the box. */
 const canReviewSub = canReviewPitch;
-const canSubmit = (db, id) => !!id && (isLeadU(db, id) || (!isTeam(db, id) && !!db.subOpen));
+const canSubmit = (db, id) => !!id && (isLeadU(db, id) || !!db.subOpen);
 
 function cleanTop(t) {
   const o = {};
@@ -1247,7 +1247,7 @@ async function run(req, res) {
       case "pitch": {
         /* Pitching does not need an account. Logged-in non-team members and visitors can pitch while the box is open. */
         const m = uid ? U(db, uid) : null;
-        if (m ? !canPitch(db, m.id) : !db.pitchOpen) bad("Pitching is closed right now, or reserved for non-team members");
+        if (m ? !canPitch(db, m.id) : !db.pitchOpen) bad("Pitching is closed right now");
         if (d.id && !m) bad("Log in to edit a pitch");
         const gName = m ? "" : clip(d.name, 60), gEmail = m ? "" : clip(d.email, 120).toLowerCase();
         if (!m && !gName) bad("Add your name so the team knows who sent it");
@@ -1314,7 +1314,7 @@ async function run(req, res) {
       /* ---- Submission box (Times): finished pieces from non-team members, no cover photo. On/off by the lead admin. ---- */
       case "submission": {
         const m = me();
-        if (!canSubmit(db, m.id)) bad("Submissions are closed right now, or reserved for non-team members");
+        if (!canSubmit(db, m.id)) bad("Submissions are closed right now");
         const sec = TSEC.includes(d.sec) ? d.sec : bad("Pick a section");
         const kind = TKINDS.includes(d.kind) ? d.kind : bad("Pick a type");
         const title = clip(d.title, 140), text = clip(d.text, 20000), refs = clip(d.refs, 3000);
