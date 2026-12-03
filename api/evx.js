@@ -386,7 +386,9 @@ export function evAct({ k, op, d, uid, admin, bad, id8, clip, blocked }) {
   const x = X(k);
   if (op === "close") { if (!admin) bad("Admins only"); x.closed = !x.closed; return; }
   const live = (k.status !== "draft" && k.status !== "archived");
-  if (!live && !admin) bad("This event is not open");
+  /* NEW3: members can still tick off their resolutions after the event is archived (the card lives on for a year) */
+  const keepTick = op === "rtick" && k.kind === "resolutions" && k.status === "archived";
+  if (!live && !admin && !keepTick) bad("This event is not open");
   const member = () => { if (!uid) bad("Log in first"); };
   const open = () => { if (x.closed) bad("This is closed"); };
 
@@ -927,4 +929,17 @@ export function evCase({ db, d, uid, admin, bad, id8, clip, blockedSet }) {
   if (!k.x) k.x = {};
   if (String(d.op || "") === "evpost") { evPost({ db, k, d, uid, admin, bad, id8, clip }); return; }
   evAct({ k, op: String(d.op || ""), d, uid, admin, bad, id8, clip, blocked: (a, b) => blockedSet(db, a).has(b) });
+  if (k.kind === "resolutions" && uid && (d.op === "rsave" || d.op === "rtick")) resCard(db, k, uid, clip);
+}
+
+/* NEW3: resolutions card saved on the member's own profile (u.resCards). It is made only when they save or tick while the event is open
+   and joined, so it stays on their profile and Diary for a year even if the event is later set to draft, archived or deleted.
+   Needs the one-line edit in pub() in index.js so profiles send it (see the notes). */
+function resCard(db, k, uid, clip) {
+  const u = db.users.find(z => z.id === uid), l = ((k.x || {}).rs || {})[uid];
+  if (!u || !l || !l.length) return;
+  const old = (u.resCards || []).find(c => c.id === k.id);
+  u.resCards = (u.resCards || []).filter(c => c.id !== k.id);
+  u.resCards.push({ id: k.id, title: clip(k.title, 80), y: old ? old.y : new Date().getFullYear(), items: l.map(i => ({ t: i.t, done: !!i.done })), ts: old ? old.ts : Date.now() });
+  if (u.resCards.length > 5) u.resCards = u.resCards.slice(-5);
 }
